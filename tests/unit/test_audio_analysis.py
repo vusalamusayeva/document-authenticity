@@ -1,8 +1,8 @@
-﻿import io
+import io
 import json
-from pathlib import Path
 import subprocess
 import wave
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -73,7 +73,10 @@ def test_audio_analyzer_probe_and_pcm_error_branches(
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda cmd, *a, **kw: (Path(cmd[-1]).write_bytes(empty_wav), subprocess.CompletedProcess(cmd, 0, "", ""))[1],
+        lambda cmd, *a, **kw: (
+            Path(cmd[-1]).write_bytes(empty_wav),
+            subprocess.CompletedProcess(cmd, 0, "", ""),
+        )[1],
     )
     assert analyzer._extract_pcm_rms(video) is None
 
@@ -88,7 +91,10 @@ def test_audio_analyzer_probe_and_pcm_error_branches(
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda cmd, *a, **kw: (Path(cmd[-1]).write_bytes(b"not-a-wav"), subprocess.CompletedProcess(cmd, 0, "", ""))[1],
+        lambda cmd, *a, **kw: (
+            Path(cmd[-1]).write_bytes(b"not-a-wav"),
+            subprocess.CompletedProcess(cmd, 0, "", ""),
+        )[1],
     )
     assert analyzer._extract_pcm_rms(video) is None
     monkeypatch.setattr(Path, "unlink", orig_unlink)
@@ -101,10 +107,12 @@ def test_audio_analyzer_no_audio_and_risk_scoring(
     video.write_bytes(b"video-bytes")
     analyzer = AudioLipSyncAnalyzer(max_duration_diff_sec=0.5)
 
-    probe_no_audio = json.dumps({
-        "streams": [{"codec_type": "video", "duration": "4.0"}],
-        "format": {"duration": "4.0"},
-    })
+    probe_no_audio = json.dumps(
+        {
+            "streams": [{"codec_type": "video", "duration": "4.0"}],
+            "format": {"duration": "4.0"},
+        }
+    )
     monkeypatch.setattr(
         subprocess,
         "run",
@@ -114,13 +122,15 @@ def test_audio_analyzer_no_audio_and_risk_scoring(
     assert res_no_audio["status"] == "no_audio"
     assert res_no_audio["video_duration"] == pytest.approx(4.0)
 
-    probe_with_audio = json.dumps({
-        "streams": [
-            {"codec_type": "video", "duration": "10.0"},
-            {"codec_type": "audio", "duration": "7.0"},
-        ],
-        "format": {"duration": "10.0"},
-    })
+    probe_with_audio = json.dumps(
+        {
+            "streams": [
+                {"codec_type": "video", "duration": "10.0"},
+                {"codec_type": "audio", "duration": "7.0"},
+            ],
+            "format": {"duration": "10.0"},
+        }
+    )
     silent_wav = _make_wav_bytes(np.zeros(160, dtype=np.int16))
 
     def _run_both(cmd, *args, **kwargs):
@@ -136,16 +146,14 @@ def test_audio_analyzer_no_audio_and_risk_scoring(
     assert res_risk["duration_diff"] == pytest.approx(3.0)
     assert res_risk["rms_energy"] == pytest.approx(0.0)
     assert res_risk["is_suspicious"] is True
-import json
-import subprocess
-import wave
+
+
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from doc_auth.deepfake import audio_analysis as aa_mod
-from doc_auth.deepfake.audio_analysis import AudioLipSyncAnalyzer
 
 
 def test_audio_extract_pcm_rms_failures_and_empty_frames(
@@ -201,14 +209,11 @@ def test_audio_analyze_invalid_video_and_audio_durations(
     assert res["video_duration"] is None
     assert res["audio_duration"] is None
     assert res["duration_diff"] is None
-from pathlib import Path
-import subprocess
-from typing import Any
-import wave
-import pytest
 
-from doc_auth.deepfake import audio_analysis as aa_mod
-from doc_auth.deepfake.audio_analysis import AudioLipSyncAnalyzer
+
+from pathlib import Path
+
+import pytest
 
 
 def test_extract_pcm_rms_returns_none_on_zero_samples(
@@ -221,7 +226,7 @@ def test_extract_pcm_rms_returns_none_on_zero_samples(
         def __enter__(self) -> "_ZeroWave":
             return self
 
-        def __exit__(self, *_args: Any) -> None:
+        def __exit__(self, *_args: object) -> None:
             return None
 
         def getnframes(self) -> int:
@@ -240,12 +245,11 @@ def test_extract_pcm_rms_returns_none_on_zero_samples(
 
     analyzer = AudioLipSyncAnalyzer()
     assert analyzer._extract_pcm_rms(src_file) is None
-from pathlib import Path
-import subprocess
-import wave
-import pytest
 
-from doc_auth.deepfake import audio_analysis as aa_mod
+
+from pathlib import Path
+
+import pytest
 
 
 def test_extract_pcm_rms_returns_none_when_samples_empty(

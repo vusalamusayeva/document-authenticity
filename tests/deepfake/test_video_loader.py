@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 import pytest
 
-from doc_auth.deepfake.exceptions import VideoLoadError, VideoValidationError
+from doc_auth.deepfake.exceptions import VideoLoadError
 from doc_auth.deepfake.video_loader import VideoStreamReader, validate_video
 
 

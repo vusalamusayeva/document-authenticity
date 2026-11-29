@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import wave
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import numpy as np
 
@@ -27,7 +27,7 @@ class AudioLipSyncAnalyzer:
         self.max_duration_diff_sec = float(max_duration_diff_sec)
         self.timeout_sec = float(timeout_sec)
 
-    def _probe_streams(self, video_path: Path) -> Dict[str, Any]:
+    def _probe_streams(self, video_path: Path) -> dict[str, Any]:
         cmd = [
             "ffprobe",
             "-v",
@@ -57,7 +57,7 @@ class AudioLipSyncAnalyzer:
         except json.JSONDecodeError as exc:
             return {"_probe_error": str(exc)}
 
-    def _extract_pcm_rms(self, video_path: Path) -> Optional[float]:
+    def _extract_pcm_rms(self, video_path: Path) -> float | None:
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
             wav_path = Path(tmp.name)
 
@@ -105,7 +105,7 @@ class AudioLipSyncAnalyzer:
                 except OSError:
                     pass
 
-    def analyze(self, video_path: str | Path) -> Dict[str, Any]:
+    def analyze(self, video_path: str | Path) -> dict[str, Any]:
         path = Path(video_path)
         if not path.exists() or not path.is_file():
             return {
@@ -137,7 +137,7 @@ class AudioLipSyncAnalyzer:
         video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
         audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
 
-        video_dur: Optional[float] = None
+        video_dur: float | None = None
         v_raw = (video_stream or {}).get("duration") or fmt.get("duration")
         if v_raw is not None:
             try:
@@ -158,7 +158,7 @@ class AudioLipSyncAnalyzer:
                 "is_suspicious": None,
             }
 
-        audio_dur: Optional[float] = None
+        audio_dur: float | None = None
         a_raw = audio_stream.get("duration") or fmt.get("duration")
         if a_raw is not None:
             try:

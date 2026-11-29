@@ -41,7 +41,9 @@ def _map_label(raw_status: str | None, overall_score: float | None) -> str:
 
 
 class AnalysisService:
-    def __init__(self, pipeline: Any = None, core_service: CoreDocumentAnalysisService | None = None):
+    def __init__(
+        self, pipeline: Any = None, core_service: CoreDocumentAnalysisService | None = None
+    ):
         self.pipeline = pipeline
         self.core_service = core_service or CoreDocumentAnalysisService()
 
@@ -80,18 +82,26 @@ class AnalysisService:
             str(data.get("status") or data.get("verdict") or ""),
             score_val,
         )
-        confidence = max(0.0, min(1.0, round(1.0 - score_val if label == "authentic" else score_val, 4)))
+        confidence = max(
+            0.0, min(1.0, round(1.0 - score_val if label == "authentic" else score_val, 4))
+        )
 
         doc_type = request.document_type_hint
         classification = data.get("classification")
         if isinstance(classification, dict):
-            doc_type = doc_type or classification.get("document_type") or classification.get("label")
+            doc_type = (
+                doc_type or classification.get("document_type") or classification.get("label")
+            )
 
         regions: list[RegionScore] = []
         raw_regions = data.get("suspicious_regions") or []
         if isinstance(raw_regions, list):
             for item in raw_regions:
-                if isinstance(item, dict) and isinstance(item.get("bbox"), list) and len(item["bbox"]) == 4:
+                if (
+                    isinstance(item, dict)
+                    and isinstance(item.get("bbox"), list)
+                    and len(item["bbox"]) == 4
+                ):
                     regions.append(
                         RegionScore(
                             bbox=[float(x) for x in item["bbox"]],

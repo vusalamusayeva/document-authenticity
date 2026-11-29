@@ -35,9 +35,7 @@ def _load_face_cascade(filename: str = "haarcascade_frontalface_default.xml") ->
     cascade_path = _resolve_cascade_path(filename)
     cascade = cv2.CascadeClassifier(cascade_path)
     if cascade is None or cascade.empty():
-        raise ModelUnavailableError(
-            f"Haar cascade boş yükləndi və ya korlanıb: {cascade_path}"
-        )
+        raise ModelUnavailableError(f"Haar cascade boş yükləndi və ya korlanıb: {cascade_path}")
     return cascade
 
 
@@ -73,17 +71,19 @@ def detect_faces(frame: np.ndarray) -> list[dict[str, Any]]:
     )
 
     results: list[dict[str, Any]] = []
-    for (x, y, fw, fh) in faces:
+    for x, y, fw, fh in faces:
         x_min, y_min = max(0, int(x)), max(0, int(y))
         x_max, y_max = min(w, int(x + fw)), min(h, int(y + fh))
         if x_max <= x_min or y_max <= y_min:
             continue
         face_crop = frame[y_min:y_max, x_min:x_max]
-        results.append({
-            "bbox": [x_min, y_min, x_max, y_max],
-            "confidence": 0.85,
-            "crop": face_crop,
-        })
+        results.append(
+            {
+                "bbox": [x_min, y_min, x_max, y_max],
+                "confidence": 0.85,
+                "crop": face_crop,
+            }
+        )
     return results
 
 

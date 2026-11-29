@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 from doc_auth.deepfake.aggregation import (
     aggregate_face_predictions,

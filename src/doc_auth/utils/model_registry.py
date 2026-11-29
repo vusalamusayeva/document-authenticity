@@ -11,7 +11,7 @@ bax: configs/model.yaml -> registry.tracking_backend).
 import json
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -47,13 +47,15 @@ class ModelRegistry:
             model_name=model_name,
             dataset_version=dataset_version,
             metrics=metrics,
-            created_at=datetime.now(timezone.utc).isoformat(),
+            created_at=datetime.now(UTC).isoformat(),
             params=params or {},
             notes=notes,
         )
         records = self._load_index()
         records.append(record.__dict__)
-        self.index_file.write_text(json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8")
+        self.index_file.write_text(
+            json.dumps(records, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
         return record
 
     def _load_index(self) -> list[dict]:

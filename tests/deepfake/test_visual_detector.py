@@ -15,7 +15,9 @@ def test_visual_detector_loads_torch_checkpoint_and_infers(
     import doc_auth.deepfake.visual_detector as vd_mod
 
     fake_nn = types.SimpleNamespace(Module=type("_FakeModule", (), {}))
-    fake_torch = types.SimpleNamespace(load=lambda *a, **kw: {"epoch": 1, "state_dict": {"weight": [0.1]}})
+    fake_torch = types.SimpleNamespace(
+        load=lambda *a, **kw: {"epoch": 1, "state_dict": {"weight": [0.1]}}
+    )
     monkeypatch.setattr(vd_mod, "nn", fake_nn, raising=False)
     monkeypatch.setattr(vd_mod, "torch", fake_torch, raising=False)
 
@@ -138,8 +140,10 @@ def test_visual_detector_torch_module_and_state_dict_branches(
 
     err_ckpt = tmp_path / "fake_err.pt"
     err_ckpt.write_bytes(b"pt-err")
+
     def _boom(*a, **kw):
         raise RuntimeError("corrupt archive")
+
     monkeypatch.setattr(vd_mod, "torch", types.SimpleNamespace(load=_boom), raising=False)
     with pytest.raises(ModelUnavailableError):
         VisualDetector(checkpoint_path=err_ckpt).load_model()
@@ -167,11 +171,14 @@ def test_visual_detector_load_model_unsupported_suffix(tmp_path: Path) -> None:
     with pytest.raises(ModelUnavailableError):
         detector.load_model()
 
+
 def test_visual_detector_nn_and_unavailable_checkpoint(monkeypatch, tmp_path):
     import importlib
     import sys
     import types
+
     import pytest
+
     from doc_auth.deepfake import visual_detector as vd_mod
     from doc_auth.deepfake.exceptions import ModelUnavailableError
 

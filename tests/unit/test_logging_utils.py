@@ -1,4 +1,4 @@
-﻿import inspect
+import inspect
 import logging
 
 from doc_auth.utils.logging_utils import get_logger

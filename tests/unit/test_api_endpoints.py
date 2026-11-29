@@ -2,8 +2,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.main import app
-from doc_auth.api import create_app
-from doc_auth.api import create_document_router
+from doc_auth.api import create_app, create_document_router
 from doc_auth.deepfake.api import attach_deepfake_router
 
 
@@ -78,15 +77,23 @@ def test_v1_analyze_single_post_and_openapi_examples() -> None:
     post_analyze_routes = []
 
     for route in fresh_app.routes:
-        if getattr(route, "path", None) == "/v1/analyze" and "POST" in (getattr(route, "methods", None) or set()):
+        if getattr(route, "path", None) == "/v1/analyze" and "POST" in (
+            getattr(route, "methods", None) or set()
+        ):
             post_analyze_routes.append(route)
         orig = getattr(route, "original_router", None)
         if orig is not None:
             prefix = getattr(orig, "prefix", "") or ""
             for sub in getattr(orig, "routes", []):
                 sub_path = getattr(sub, "path", None)
-                full_path = f"{prefix}{sub_path}" if sub_path and not str(sub_path).startswith(prefix) else sub_path
-                if full_path == "/v1/analyze" and "POST" in (getattr(sub, "methods", None) or set()):
+                full_path = (
+                    f"{prefix}{sub_path}"
+                    if sub_path and not str(sub_path).startswith(prefix)
+                    else sub_path
+                )
+                if full_path == "/v1/analyze" and "POST" in (
+                    getattr(sub, "methods", None) or set()
+                ):
                     post_analyze_routes.append(sub)
 
     assert len(post_analyze_routes) == 1
@@ -97,4 +104,4 @@ def test_v1_analyze_single_post_and_openapi_examples() -> None:
     json_post = schema["paths"]["/v1/analyze/json"]["post"]
     examples = json_post["requestBody"]["content"]["application/json"]["examples"]
     assert "file_path_request" in examples
-    assert "base64_request" in examples
+    assert "alt_path_request" in examples

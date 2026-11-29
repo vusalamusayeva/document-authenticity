@@ -35,7 +35,7 @@ def analyze_texture(image: np.ndarray, bbox: tuple[int, int, int, int] | None = 
             forgery_probability += 0.5
         if has_halo_artifact:
             forgery_probability += 0.4
-        
+
         forgery_probability = min(1.0, forgery_probability + (0.1 if edge_density < 0.01 else 0.0))
 
         return {
@@ -44,7 +44,7 @@ def analyze_texture(image: np.ndarray, bbox: tuple[int, int, int, int] | None = 
             "edge_density": float(edge_density),
             "is_too_smooth": bool(is_too_smooth),
             "has_halo_or_blending": bool(has_halo_artifact),
-            "digital_manipulation_probability": float(forgery_probability)
+            "digital_manipulation_probability": float(forgery_probability),
         }
 
     except SignatureStampError:

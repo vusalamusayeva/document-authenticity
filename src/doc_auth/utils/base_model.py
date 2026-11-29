@@ -22,9 +22,7 @@ class BaseDocModel(ABC):
 
     def predict_proba(self, X: Any) -> Any:
         """Ehtimal/skor qaytarır (mövcud olduqda override edilməlidir)."""
-        raise NotImplementedError(
-            f"{self.__class__.__name__} predict_proba dəstəkləmir"
-        )
+        raise NotImplementedError(f"{self.__class__.__name__} predict_proba dəstəkləmir")
 
     def save(self, path: str) -> None:
         raise NotImplementedError

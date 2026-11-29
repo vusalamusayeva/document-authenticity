@@ -34,14 +34,17 @@ def test_analysis_service_missing_file() -> None:
 
 def test_inconclusive_risk_when_visual_missing() -> None:
     scorer = DeepfakeRiskScorer()
-    res = scorer.score({
-        "visual": {"status": "no_faces", "score": None},
-        "temporal": {"status": "success", "temporal_score": 0.2},
-    })
+    res = scorer.score(
+        {
+            "visual": {"status": "no_faces", "score": None},
+            "temporal": {"status": "success", "temporal_score": 0.2},
+        }
+    )
     assert res["status"] == "inconclusive"
     assert res["risk_score"] is None
     assert res["overall_risk_score"] is None
     assert res["is_suspicious"] is None
+
 
 def test_document_classifier_save_load_and_auto_service(tmp_path: Path) -> None:
     from doc_auth.classification.document_classifier import DocumentClassifier
@@ -71,10 +74,9 @@ def test_document_classifier_save_load_and_auto_service(tmp_path: Path) -> None:
     if default_model.exists():
         svc = AnalysisService()
         assert getattr(svc.classifier, "_is_fitted", False) is True
-from pathlib import Path
-import pytest
 
-from doc_auth.service import AnalysisService
+
+from pathlib import Path
 
 
 def test_service_init_missing_model_and_classifier_edge_cases(

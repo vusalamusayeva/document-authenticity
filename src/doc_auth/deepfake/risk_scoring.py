@@ -131,17 +131,24 @@ class DeepfakeRiskScorer:
         audio_payload: dict[str, Any] = {"status": "unavailable", "lip_sync_score": None}
         if isinstance(audio_analysis, dict):
             if "lip_sync_score" in audio_analysis and audio_analysis["lip_sync_score"] is not None:
-                audio_payload = {"status": "success", "lip_sync_score": audio_analysis["lip_sync_score"]}
+                audio_payload = {
+                    "status": "success",
+                    "lip_sync_score": audio_analysis["lip_sync_score"],
+                }
             elif audio_analysis.get("has_audio") is True:
                 status_val = str(audio_analysis.get("audio_status", "")).lower()
-                inferred_score = 0.5 if status_val in {"suspicious", "mismatch", "anomalous"} else 0.1
+                inferred_score = (
+                    0.5 if status_val in {"suspicious", "mismatch", "anomalous"} else 0.1
+                )
                 audio_payload = {"status": "success", "lip_sync_score": inferred_score}
 
-        return self.score({
-            "visual": visual_payload,
-            "temporal": temporal_payload,
-            "audio": audio_payload,
-        })
+        return self.score(
+            {
+                "visual": visual_payload,
+                "temporal": temporal_payload,
+                "audio": audio_payload,
+            }
+        )
 
     def __call__(self, signals: dict[str, Any] | None = None) -> dict[str, Any]:
         return self.score(signals)

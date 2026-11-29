@@ -94,7 +94,9 @@ class VisualDetector:
             return {
                 "checkpoint_path": str(self.checkpoint_path),
                 "status": "loaded",
-                "backend": "numpy_linear_model" if self._weights_data is not None else "torch_checkpoint",
+                "backend": "numpy_linear_model"
+                if self._weights_data is not None
+                else "torch_checkpoint",
             }
 
         if suffix == ".npz":
@@ -110,15 +112,27 @@ class VisualDetector:
                 weights = np.asarray(archive["weights"], dtype=np.float32)
                 bias = np.asarray(archive["bias"], dtype=np.float32).reshape(-1)
                 lap_scale = np.asarray(archive["laplacian_scale"], dtype=np.float32).reshape(-1)
-                if weights.ndim != 1 or weights.shape[0] != 4 or bias.shape[0] != 1 or lap_scale.shape[0] != 1:
+                if (
+                    weights.ndim != 1
+                    or weights.shape[0] != 4
+                    or bias.shape[0] != 1
+                    or lap_scale.shape[0] != 1
+                ):
                     raise ModelUnavailableError(
                         "NPZ model ??kil?rinin ?l??l?ri uy?un deyil (weights: (4,), bias: (1,), laplacian_scale: (1,))."
                     )
-                if not (np.all(np.isfinite(weights)) and np.all(np.isfinite(bias)) and np.all(np.isfinite(lap_scale))):
+                if not (
+                    np.all(np.isfinite(weights))
+                    and np.all(np.isfinite(bias))
+                    and np.all(np.isfinite(lap_scale))
+                ):
                     raise ModelUnavailableError("NPZ model parametrl?rind? NaN/Inf d?y?r var.")
                 if "input_size" in keys:
                     ckpt_size = np.asarray(archive["input_size"]).reshape(-1)
-                    if ckpt_size.size != 2 or (int(ckpt_size[0]), int(ckpt_size[1])) != self.input_size:
+                    if (
+                        ckpt_size.size != 2
+                        or (int(ckpt_size[0]), int(ckpt_size[1])) != self.input_size
+                    ):
                         raise ModelUnavailableError(
                             f"Checkpoint input_size uy?unsuzlu?u: g?zl?nil?n {self.input_size}, al?nan {tuple(int(x) for x in ckpt_size)}."
                         )
@@ -126,7 +140,11 @@ class VisualDetector:
                 if "class_mapping" in keys:
                     raw_map = str(np.asarray(archive["class_mapping"]).reshape(-1)[0])
                     parsed_map = json.loads(raw_map)
-                    if not isinstance(parsed_map, dict) or parsed_map.get("0") != "real" or parsed_map.get("1") != "deepfake":
+                    if (
+                        not isinstance(parsed_map, dict)
+                        or parsed_map.get("0") != "real"
+                        or parsed_map.get("1") != "deepfake"
+                    ):
                         raise ModelUnavailableError(
                             f"Checkpoint class_mapping uy?unsuzlu?u: {parsed_map}"
                         )
@@ -167,11 +185,10 @@ class VisualDetector:
                     loaded_obj.get("model_state_dict", loaded_obj),
                 )
                 if not isinstance(state_dict, dict) or len(state_dict) == 0:
-                    raise ModelUnavailableError("Checkpoint daxilind? etibarl? state_dict tap?lmad?.")
-                self._model = {
-                    str(k).removeprefix("module."): v
-                    for k, v in state_dict.items()
-                }
+                    raise ModelUnavailableError(
+                        "Checkpoint daxilind? etibarl? state_dict tap?lmad?."
+                    )
+                self._model = {str(k).removeprefix("module."): v for k, v in state_dict.items()}
             else:
                 raise ModelUnavailableError("Checkpoint obyektinin format? uy?un deyil.")
 
@@ -258,12 +275,14 @@ class VisualDetector:
                 patch = frame
 
             score = self._compute_region_score(patch)
-            face_predictions.append({
-                "face_index": idx,
-                "bbox": [x1, y1, x2, y2],
-                "score": score,
-                "is_deepfake": bool(score >= self.threshold),
-            })
+            face_predictions.append(
+                {
+                    "face_index": idx,
+                    "bbox": [x1, y1, x2, y2],
+                    "score": score,
+                    "is_deepfake": bool(score >= self.threshold),
+                }
+            )
 
         max_score = float(max(p["score"] for p in face_predictions))
         return {

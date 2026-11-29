@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+from pathlib import Path
+
 import pytest
 
 from doc_auth.utils.base_model import BaseDocModel
@@ -63,7 +64,8 @@ def test_base_doc_model_concrete_subclass(tmp_path: Path) -> None:
     model.save(str(artifact))
     restored = _DummyDocModel.load(str(artifact))
     assert restored.fitted is True
-import pytest
+
+
 from doc_auth.utils.base_model import BaseDocModel
 
 

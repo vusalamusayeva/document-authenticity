@@ -1,13 +1,13 @@
-﻿import asyncio
-from io import BytesIO
-from pathlib import Path
+import asyncio
 import subprocess
 import sys
 import types
+from io import BytesIO
+from pathlib import Path
 
+import pytest
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.testclient import TestClient
-import pytest
 
 from doc_auth import api as doc_api
 from doc_auth.schemas.pipeline_schemas import DocumentAuthSummary
@@ -60,7 +60,9 @@ def test_readiness_state_and_magic_bytes(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(
         doc_api._sp,
         "run",
-        lambda *a, **kw: subprocess.CompletedProcess(a[0], 0, "List of installed languages\neng\naze\n", ""),
+        lambda *a, **kw: subprocess.CompletedProcess(
+            a[0], 0, "List of installed languages\neng\naze\n", ""
+        ),
     )
     ok, payload = doc_api.check_readiness_state(_DummyService(ready=True))
     assert ok is True
@@ -76,9 +78,7 @@ def test_readiness_state_and_magic_bytes(monkeypatch: pytest.MonkeyPatch) -> Non
     assert payload_easy["ocr_engine"] == "easyocr"
 
 
-def test_document_router_and_app_endpoints(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     svc = _DummyService(mode="dict")
     app = doc_api.create_app(analysis_service=svc, deepfake_runner=lambda p: {"ok": True})
     client = TestClient(app)
@@ -100,31 +100,66 @@ def test_document_router_and_app_endpoints(
     assert res_obj.json()["decision"] == "authentic"
 
     router = doc_api.create_document_router(analysis_service=svc)
-    analyze_ep = next(r.endpoint for r in router.routes if getattr(r, "path", None) == "/v1/analyze")
+    analyze_ep = next(
+        r.endpoint for r in router.routes if getattr(r, "path", None) == "/v1/analyze"
+    )
     with pytest.raises(HTTPException) as exc_empty:
         asyncio.run(analyze_ep(UploadFile(filename="", file=BytesIO(b"abc"))))
     assert exc_empty.value.status_code == 400
 
-    assert client.post("/v1/analyze", files={"file": ("doc.txt", b"hello", "text/plain")}).status_code == 400
-    assert client.post("/v1/analyze", files={"file": ("doc.png", b"", "image/png")}).status_code == 400
-    assert client.post("/v1/analyze", files={"file": ("doc.png", b"NOTPNG", "image/png")}).status_code == 400
+    assert (
+        client.post("/v1/analyze", files={"file": ("doc.txt", b"hello", "text/plain")}).status_code
+        == 400
+    )
+    assert (
+        client.post("/v1/analyze", files={"file": ("doc.png", b"", "image/png")}).status_code == 400
+    )
+    assert (
+        client.post("/v1/analyze", files={"file": ("doc.png", b"NOTPNG", "image/png")}).status_code
+        == 400
+    )
 
-    small_client = _router_client(doc_api.create_document_router(analysis_service=svc, max_upload_bytes=10))
-    assert small_client.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code == 413
+    small_client = _router_client(
+        doc_api.create_document_router(analysis_service=svc, max_upload_bytes=10)
+    )
+    assert (
+        small_client.post(
+            "/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}
+        ).status_code
+        == 413
+    )
 
-    c_val = _router_client(doc_api.create_document_router(analysis_service=_DummyService(mode="raise_value")))
-    assert c_val.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code == 400
+    c_val = _router_client(
+        doc_api.create_document_router(analysis_service=_DummyService(mode="raise_value"))
+    )
+    assert (
+        c_val.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        == 400
+    )
 
-    c_rt = _router_client(doc_api.create_document_router(analysis_service=_DummyService(mode="raise_runtime")))
-    assert c_rt.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code == 500
+    c_rt = _router_client(
+        doc_api.create_document_router(analysis_service=_DummyService(mode="raise_runtime"))
+    )
+    assert (
+        c_rt.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        == 500
+    )
 
-    c_bad = _router_client(doc_api.create_document_router(analysis_service=_DummyService(mode="bad_type")))
-    assert c_bad.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code == 500
+    c_bad = _router_client(
+        doc_api.create_document_router(analysis_service=_DummyService(mode="bad_type"))
+    )
+    assert (
+        c_bad.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        == 500
+    )
 
     sample_file = tmp_path / "sample.png"
     sample_file.write_bytes(png_bytes)
     assert client.post("/v1/analyze/json", json={}).status_code == 422
-    assert client.post("/v1/analyze/json", json={"file_path": str(tmp_path / "nope.png")}).status_code == 404
+    assert (
+        client.post("/v1/analyze/json", json={"file_path": str(tmp_path / "nope.png")}).status_code
+        == 404
+    )
     r_json_ok = client.post("/v1/analyze/json", json={"file_path": str(sample_file)})
     assert r_json_ok.status_code == 200
     assert r_json_ok.json()["decision"] == "authentic"
@@ -134,10 +169,14 @@ def test_document_router_and_app_endpoints(
     assert c_501.post("/v1/analyze/json", json={"file_path": str(sample_file)}).status_code == 501
 
     assert client.get("/v1/jobs/unknown-id").status_code == 404
-    j1 = client.post("/v1/jobs?idempotency_key=k1", files={"file": ("doc.png", png_bytes, "image/png")})
+    j1 = client.post(
+        "/v1/jobs?idempotency_key=k1", files={"file": ("doc.png", png_bytes, "image/png")}
+    )
     assert j1.status_code == 200
     job_id = j1.json()["job_id"]
-    j2 = client.post("/v1/jobs?idempotency_key=k1", files={"file": ("doc.png", png_bytes, "image/png")})
+    j2 = client.post(
+        "/v1/jobs?idempotency_key=k1", files={"file": ("doc.png", png_bytes, "image/png")}
+    )
     assert j2.status_code == 200
     assert j2.json()["idempotent_replay"] is True
     assert client.get(f"/v1/jobs/{job_id}").status_code == 200
@@ -150,8 +189,13 @@ def test_document_router_and_app_endpoints(
         orig_unlink(self, missing_ok=missing_ok)
 
     monkeypatch.setattr(Path, "unlink", _flaky_unlink)
-    c_job_err = _router_client(doc_api.create_document_router(analysis_service=_DummyService(mode="raise_runtime")))
-    assert c_job_err.post("/v1/jobs", files={"file": ("doc.png", png_bytes, "image/png")}).status_code == 500
+    c_job_err = _router_client(
+        doc_api.create_document_router(analysis_service=_DummyService(mode="raise_runtime"))
+    )
+    assert (
+        c_job_err.post("/v1/jobs", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        == 500
+    )
     monkeypatch.setattr(Path, "unlink", orig_unlink)
 
 
@@ -177,7 +221,9 @@ def test_api_readiness_unlink_oserror_json_500_and_job_http_err(
 
     monkeypatch.setattr(Path, "unlink", _flaky_unlink)
 
-    bad_client = _router_client(doc_api.create_document_router(analysis_service=_DummyService(mode="bad_type")))
+    bad_client = _router_client(
+        doc_api.create_document_router(analysis_service=_DummyService(mode="bad_type"))
+    )
     resp_500 = bad_client.post(
         "/v1/analyze",
         files={"file": ("doc.pdf", b"%PDF-1.4\n%EOF\n", "application/pdf")},
@@ -185,7 +231,9 @@ def test_api_readiness_unlink_oserror_json_500_and_job_http_err(
     assert resp_500.status_code == 500
 
     tiny_client = _router_client(
-        doc_api.create_document_router(analysis_service=_DummyService(mode="bad_type"), max_upload_bytes=4)
+        doc_api.create_document_router(
+            analysis_service=_DummyService(mode="bad_type"), max_upload_bytes=4
+        )
     )
     resp_413 = tiny_client.post(
         "/v1/analyze",

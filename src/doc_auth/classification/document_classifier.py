@@ -58,7 +58,8 @@ class DocumentClassifier(BaseDocModel):
             if (
                 path.exists()
                 and path.is_file()
-                and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+                and path.suffix.lower()
+                in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
             ):
                 img = cv2.imread(str(path), cv2.IMREAD_COLOR)
                 return img if img is not None and img.size > 0 else None
@@ -96,8 +97,12 @@ class DocumentClassifier(BaseDocModel):
 
         top_half = gray[: max(1, h // 2), :]
         bot_half = gray[max(1, h // 2) :, :]
-        top_text = float(np.count_nonzero(adaptive[: max(1, h // 2), :])) / float(max(1, top_half.size))
-        bot_text = float(np.count_nonzero(adaptive[max(1, h // 2) :, :])) / float(max(1, bot_half.size))
+        top_text = float(np.count_nonzero(adaptive[: max(1, h // 2), :])) / float(
+            max(1, top_half.size)
+        )
+        bot_text = float(np.count_nonzero(adaptive[max(1, h // 2) :, :])) / float(
+            max(1, bot_half.size)
+        )
         symmetry = 1.0 - min(1.0, abs(top_text - bot_text))
 
         return np.array(
@@ -123,7 +128,10 @@ class DocumentClassifier(BaseDocModel):
         if y is None:
             raise ValueError("fit() ???n y etiketl?ri t?l?b olunur.")
 
-        labels = [str(lbl) for lbl in (list(y) if not isinstance(y, np.ndarray) else [y[i] for i in range(len(y))])]
+        labels = [
+            str(lbl)
+            for lbl in (list(y) if not isinstance(y, np.ndarray) else [y[i] for i in range(len(y))])
+        ]
         if len(labels) != len(items):
             raise ValueError("X v? y uzunluqlar? uy?un olmal?d?r.")
 
@@ -232,10 +240,7 @@ class DocumentClassifier(BaseDocModel):
         probs = self.predict_proba([payload])[0]
         best_idx = int(np.argmax(probs))
         best_conf = float(probs[best_idx])
-        prob_map = {
-            cls_name: round(float(probs[i]), 4)
-            for i, cls_name in enumerate(self.classes)
-        }
+        prob_map = {cls_name: round(float(probs[i]), 4) for i, cls_name in enumerate(self.classes)}
 
         if best_conf < self.min_confidence:
             return {
@@ -255,6 +260,7 @@ class DocumentClassifier(BaseDocModel):
 
     def save(self, path: str) -> None:
         import pickle
+
         out_path = Path(path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_path, "wb") as f:
@@ -263,9 +269,9 @@ class DocumentClassifier(BaseDocModel):
     @classmethod
     def load(cls, path: str) -> "DocumentClassifier":
         import pickle
+
         with open(path, "rb") as f:
             obj = pickle.load(f)
         if not isinstance(obj, cls):
             raise TypeError(f"G?zl?nil?n tip {cls.__name__}, al?nd?: {type(obj).__name__}")
         return obj
-

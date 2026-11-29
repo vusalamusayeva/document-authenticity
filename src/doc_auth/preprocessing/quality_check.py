@@ -10,11 +10,12 @@ def validate_image(image: np.ndarray) -> bool:
     """
     return not (image is None or not isinstance(image, np.ndarray) or image.size == 0)
 
+
 def preprocess_image(image: np.ndarray, config: dict[str, Any] | None = None) -> np.ndarray:
     """
     Sənəd şəkilləri üçün ilkin emal və keyfiyyət yoxlaması həyata keçirir.
     Orijinal şəkli dəyişməmək üçün surəti (.copy()) üzərində işləyir.
-    
+
     Parametrlər:
     - image: numpy.ndarray (giriş şəkli)
     - config: konfiqurasiya lüğəti (grayscale, denoise, contrast, deskew, binarization)
@@ -58,7 +59,9 @@ def preprocess_image(image: np.ndarray, config: dict[str, Any] | None = None) ->
 
     # 4. Deskew (Əyriliyin avtomatik düzəldilməsi)
     if enable_deskew:
-        gray_for_deskew = processed if len(processed.shape) == 2 else cv2.cvtColor(processed, cv2.COLOR_BGR2GRAY)
+        gray_for_deskew = (
+            processed if len(processed.shape) == 2 else cv2.cvtColor(processed, cv2.COLOR_BGR2GRAY)
+        )
         coords = np.column_stack(np.where(gray_for_deskew < 255))
         if len(coords) > 0:
             angle = cv2.minAreaRect(coords)[-1]
@@ -70,15 +73,16 @@ def preprocess_image(image: np.ndarray, config: dict[str, Any] | None = None) ->
                 (h, w) = processed.shape[:2]
                 center = (w // 2, h // 2)
                 M = cv2.getRotationMatrix2D(center, angle, 1.0)
-                processed = cv2.warpAffine(processed, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+                processed = cv2.warpAffine(
+                    processed, M, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE
+                )
 
     # 5. Configurable Binarization (Ağ-qara ikili format)
     if enable_binarization:
         if len(processed.shape) == 3:
             processed = cv2.cvtColor(processed, cv2.COLOR_BGR2GRAY)
         processed = cv2.adaptiveThreshold(
-            processed, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
-            cv2.THRESH_BINARY, 11, 2
+            processed, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 11, 2
         )
 
     return processed

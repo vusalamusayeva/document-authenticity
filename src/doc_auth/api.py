@@ -16,7 +16,9 @@ import shutil
 import subprocess as _sp
 
 
-def check_readiness_state(service_obj: Any, required_langs: tuple[str, ...] = ("eng", "aze")) -> tuple[bool, dict[str, Any]]:
+def check_readiness_state(
+    service_obj: Any, required_langs: tuple[str, ...] = ("eng", "aze")
+) -> tuple[bool, dict[str, Any]]:
     model_ok = service_obj is not None
     if model_ok and hasattr(service_obj, "is_ready") and callable(service_obj.is_ready):
         try:
@@ -30,16 +32,17 @@ def check_readiness_state(service_obj: Any, required_langs: tuple[str, ...] = ("
     if tess_bin:
         ocr_engine = "tesseract"
         try:
-            proc = _sp.run([tess_bin, "--list-langs"], check=False, capture_output=True, text=True, timeout=5)
+            proc = _sp.run(
+                [tess_bin, "--list-langs"], check=False, capture_output=True, text=True, timeout=5
+            )
             if proc.returncode == 0:
-                installed_langs = [
-                    ln.strip() for ln in proc.stdout.splitlines()[1:] if ln.strip()
-                ]
+                installed_langs = [ln.strip() for ln in proc.stdout.splitlines()[1:] if ln.strip()]
         except (OSError, _sp.SubprocessError, ValueError, RuntimeError):
             installed_langs = []
     else:
         try:
             import easyocr  # type: ignore  # noqa: F401
+
             ocr_engine = "easyocr"
             installed_langs = ["eng", "aze"]
         except (ImportError, OSError, RuntimeError, ValueError, TypeError):
@@ -57,7 +60,6 @@ def check_readiness_state(service_obj: Any, required_langs: tuple[str, ...] = ("
         "missing_langs": missing_langs,
     }
     return ready_ok, payload
-
 
 
 def _validate_magic_bytes(ext: str, head: bytes) -> bool:
@@ -142,7 +144,9 @@ def create_document_router(
         summary="Analyze uploaded document file (multipart/form-data)",
         responses={
             200: {"model": DocumentAuthSummary, "description": "Document authentication summary"},
-            400: {"description": "Invalid file, unsupported format, empty file, or magic byte mismatch"},
+            400: {
+                "description": "Invalid file, unsupported format, empty file, or magic byte mismatch"
+            },
             413: {"description": "Uploaded file exceeds maximum allowed size"},
             500: {"description": "Internal error during document analysis"},
         },
@@ -165,14 +169,15 @@ def create_document_router(
         except ValueError:
             raise HTTPException(status_code=400, detail="Fayl m?zmunu emal edil? bilm?di.")
         except (OSError, RuntimeError, TypeError, KeyError, AttributeError):
-            raise HTTPException(status_code=500, detail="S?n?d analizi zaman? daxili x?ta ba? verdi.")
+            raise HTTPException(
+                status_code=500, detail="S?n?d analizi zaman? daxili x?ta ba? verdi."
+            )
         finally:
             if temp_path is not None and temp_path.exists():
                 try:
                     temp_path.unlink()
                 except OSError:
                     pass
-
 
     @router.post(
         "/analyze/json",
@@ -197,11 +202,12 @@ def create_document_router(
                                     "languages": ["eng", "aze"],
                                 },
                             },
-                            "base64_request": {
-                                "summary": "Base64 document payload",
+                            "alt_path_request": {
+                                "summary": "Alternative path key payload",
                                 "value": {
-                                    "image_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
-                                    "document_type_hint": "passport",
+                                    "document_id": "doc_002",
+                                    "path": "samples/sample_az.png",
+                                    "languages": ["aze", "eng"],
                                 },
                             },
                         }
@@ -213,7 +219,9 @@ def create_document_router(
     async def analyze_document_json_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
         file_ref = payload.get("file_path") or payload.get("path")
         if not file_ref or not isinstance(file_ref, str):
-            raise HTTPException(status_code=422, detail="JSON sor?usunda 'file_path' sah?si t?l?b olunur.")
+            raise HTTPException(
+                status_code=422, detail="JSON sor?usunda 'file_path' sah?si t?l?b olunur."
+            )
         target = Path(file_ref)
         if not target.exists() or not target.is_file():
             raise HTTPException(status_code=404, detail="G?st?ril?n fayl tap?lmad?.")
@@ -246,7 +254,9 @@ def create_document_router(
             temp_path, _ = await _save_validated_upload(file, "job")
             summary = service.analyze_summary(temp_path)
             job_id = uuid.uuid4().hex
-            result_payload = summary.model_dump() if hasattr(summary, "model_dump") else dict(summary)
+            result_payload = (
+                summary.model_dump() if hasattr(summary, "model_dump") else dict(summary)
+            )
             record = {"job_id": job_id, "status": "completed", "result": result_payload}
             job_store[job_id] = record
             if idempotency_key:
@@ -255,7 +265,9 @@ def create_document_router(
         except HTTPException:
             raise
         except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError):
-            raise HTTPException(status_code=500, detail="Tap??r?q icra edil?rk?n daxili x?ta ba? verdi.")
+            raise HTTPException(
+                status_code=500, detail="Tap??r?q icra edil?rk?n daxili x?ta ba? verdi."
+            )
         finally:
             if temp_path is not None and temp_path.exists():
                 try:

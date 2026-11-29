@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+
 from doc_auth.api import create_app
 from doc_auth.schemas.pipeline_schemas import DocumentAuthSummary
 
@@ -59,8 +60,10 @@ def test_v1_analyze_service_error_returns_500():
     )
     assert response.status_code == 500
 
+
 import cv2
 import numpy as np
+
 from doc_auth.service import AnalysisService
 
 
@@ -83,6 +86,7 @@ def test_v1_analyze_real_service_with_image(tmp_path):
     assert data["request_id"]
     assert "decision" in data
     assert isinstance(data["checks"], list)
+
 
 def test_health_and_deepfake_router_mounted():
     def _fake_deepfake_runner(_path):

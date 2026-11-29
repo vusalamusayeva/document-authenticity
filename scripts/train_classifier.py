@@ -1,15 +1,27 @@
-﻿import argparse
+import argparse
 from pathlib import Path
+
 import cv2
 import numpy as np
+
 from doc_auth.classification.document_classifier import DocumentClassifier
 
 
 def generate_synthetic_dataset() -> tuple[list[np.ndarray], list[str]]:
     base = np.ones((320, 1020, 3), dtype=np.uint8) * 245
     cv2.rectangle(base, (20, 20), (1000, 300), (40, 40, 40), 2)
-    cv2.putText(base, "DOCUMENT AUTH SAMPLE", (50, 90), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (20, 20, 20), 2)
-    cv2.putText(base, "ID: DOC-AZ-001 | DATE: 27.11.2026", (50, 160), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (20, 20, 20), 2)
+    cv2.putText(
+        base, "DOCUMENT AUTH SAMPLE", (50, 90), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (20, 20, 20), 2
+    )
+    cv2.putText(
+        base,
+        "ID: DOC-AZ-001 | DATE: 27.11.2026",
+        (50, 160),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.8,
+        (20, 20, 20),
+        2,
+    )
 
     h, w = base.shape[:2]
     images = [
@@ -40,8 +52,18 @@ def load_from_directory(data_dir: Path) -> tuple[list[np.ndarray], list[str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train and serialize DocumentClassifier.")
-    parser.add_argument("--data-dir", type=Path, default=None, help="Directory with class subfolders (e.g. data/raw/classification)")
-    parser.add_argument("--output", type=Path, default=Path("models/document_classifier.pkl"), help="Output .pkl model path")
+    parser.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="Directory with class subfolders (e.g. data/raw/classification)",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("models/document_classifier.pkl"),
+        help="Output .pkl model path",
+    )
     args = parser.parse_args()
 
     images: list[np.ndarray] = []

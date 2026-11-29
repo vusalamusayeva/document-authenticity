@@ -1,4 +1,4 @@
-﻿import json
+import json
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +17,9 @@ from doc_auth.deepfake.video_loader import (
 
 
 class _DummyCapture:
-    def __init__(self, opened: bool = True, props: dict | None = None, frames: list | None = None) -> None:
+    def __init__(
+        self, opened: bool = True, props: dict | None = None, frames: list | None = None
+    ) -> None:
         self._opened = opened
         self._props = props or {}
         self._frames = list(frames or [])
@@ -38,7 +40,9 @@ class _DummyCapture:
         self.released = True
 
 
-def test_probe_video_metadata_ffprobe_and_fallbacks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_probe_video_metadata_ffprobe_and_fallbacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     empty_file = tmp_path / "empty.mp4"
     empty_file.write_bytes(b"")
     with pytest.raises(VideoLoadError):
@@ -59,7 +63,9 @@ def test_probe_video_metadata_ffprobe_and_fallbacks(tmp_path: Path, monkeypatch:
         probe_video_metadata(vid)
 
     # ffprobe non-zero returncode -> fallback to cv2.VideoCapture
-    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=1, stdout=""))
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=1, stdout="")
+    )
     monkeypatch.setattr(
         cv2,
         "VideoCapture",
@@ -89,22 +95,30 @@ def test_probe_video_metadata_ffprobe_and_fallbacks(tmp_path: Path, monkeypatch:
         probe_video_metadata(vid, timeout_sec=1.0)
 
     # ffprobe non-zero returncode with invalid dimensions -> VideoValidationError
-    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=1, stdout=""))
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=1, stdout="")
+    )
     monkeypatch.setattr(
         cv2,
         "VideoCapture",
-        lambda p: _DummyCapture(opened=True, props={cv2.CAP_PROP_FRAME_WIDTH: 0, cv2.CAP_PROP_FRAME_HEIGHT: 0}),
+        lambda p: _DummyCapture(
+            opened=True, props={cv2.CAP_PROP_FRAME_WIDTH: 0, cv2.CAP_PROP_FRAME_HEIGHT: 0}
+        ),
     )
     with pytest.raises(VideoValidationError):
         probe_video_metadata(vid)
 
 
-def test_probe_video_metadata_json_parsing_and_validation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_probe_video_metadata_json_parsing_and_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     vid = tmp_path / "clip.mp4"
     vid.write_bytes(b"video-data")
 
     # Invalid JSON
-    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=0, stdout="{bad-json"))
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: SimpleNamespace(returncode=0, stdout="{bad-json")
+    )
     with pytest.raises(VideoLoadError):
         probe_video_metadata(vid)
 
@@ -112,7 +126,9 @@ def test_probe_video_metadata_json_parsing_and_validation(tmp_path: Path, monkey
     monkeypatch.setattr(
         subprocess,
         "run",
-        lambda *a, **kw: SimpleNamespace(returncode=0, stdout=json.dumps({"streams": [{"codec_type": "audio"}]})),
+        lambda *a, **kw: SimpleNamespace(
+            returncode=0, stdout=json.dumps({"streams": [{"codec_type": "audio"}]})
+        ),
     )
     with pytest.raises(VideoValidationError):
         probe_video_metadata(vid)
@@ -185,7 +201,15 @@ def test_validate_video_and_stream_reader(tmp_path: Path, monkeypatch: pytest.Mo
         validate_video(vid, VideoLoaderConfig(probe_timeout_sec=0.0))
 
     payload = {
-        "streams": [{"codec_type": "video", "width": 1920, "height": 1080, "r_frame_rate": "24", "nb_frames": "24"}]
+        "streams": [
+            {
+                "codec_type": "video",
+                "width": 1920,
+                "height": 1080,
+                "r_frame_rate": "24",
+                "nb_frames": "24",
+            }
+        ]
     }
     monkeypatch.setattr(
         subprocess,
@@ -205,9 +229,8 @@ def test_validate_video_and_stream_reader(tmp_path: Path, monkeypatch: pytest.Mo
         reader_unopened.read_frame()
 
     monkeypatch.setattr(cv2, "VideoCapture", lambda p: _DummyCapture(opened=False))
-    with pytest.raises(VideoLoadError):
-        with VideoStreamReader(vid):
-            pass
+    with pytest.raises(VideoLoadError), VideoStreamReader(vid):
+        pass
 
     frame1 = np.zeros((10, 10, 3), dtype=np.uint8)
     cap_obj = _DummyCapture(opened=True, frames=[frame1])
@@ -221,15 +244,14 @@ def test_validate_video_and_stream_reader(tmp_path: Path, monkeypatch: pytest.Mo
 
     assert cap_obj.released is True
     assert reader.cap is None
-import json
-import subprocess
+
+
 from pathlib import Path
 from typing import Any
+
 import pytest
 
 from doc_auth.deepfake import video_loader as vl_mod
-from doc_auth.deepfake.exceptions import VideoLoadError
-from doc_auth.deepfake.video_loader import probe_video_metadata
 
 
 def test_video_loader_unopened_cv2_fallback_and_invalid_fps_values(

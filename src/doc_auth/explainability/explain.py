@@ -18,12 +18,14 @@ class Explainer:
         factors: list[dict[str, Any]] = []
         for item in contributions:
             if isinstance(item, dict):
-                factors.append({
-                    "signal": item.get("signal"),
-                    "weight": item.get("weight"),
-                    "value": item.get("value"),
-                    "weighted_risk": item.get("weighted_risk"),
-                })
+                factors.append(
+                    {
+                        "signal": item.get("signal"),
+                        "weight": item.get("weight"),
+                        "value": item.get("value"),
+                        "weighted_risk": item.get("weighted_risk"),
+                    }
+                )
 
         evidence_highlights: list[str] = []
 
@@ -53,7 +55,9 @@ class Explainer:
                 evidence_highlights.append(f"Metadata [{sig.get('field')}]: {sig.get('reason')}")
 
         if ocr.get("status"):
-            evidence_highlights.append(f"OCR status: {ocr.get('status')} (suspicious={ocr.get('suspicious')})")
+            evidence_highlights.append(
+                f"OCR status: {ocr.get('status')} (suspicious={ocr.get('suspicious')})"
+            )
 
         if classification.get("status"):
             evidence_highlights.append(

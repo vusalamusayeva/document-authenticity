@@ -1,4 +1,4 @@
-﻿import cv2
+import cv2
 import numpy as np
 import pytest
 
@@ -32,7 +32,9 @@ def test_signature_similarity_metrics_and_compare() -> None:
         assert 0.0 <= summary[key] <= 1.0
 
 
-def test_signature_similarity_empty_matches_and_exception_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_signature_similarity_empty_matches_and_exception_fallbacks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     img_a = _make_signature_img(seed=1, draw_stroke=True)
     img_b = _make_signature_img(seed=2, draw_stroke=True)
 

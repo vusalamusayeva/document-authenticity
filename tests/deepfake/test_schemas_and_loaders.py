@@ -6,8 +6,17 @@ import pytest
 
 from doc_auth.deepfake.audio_analysis import AudioLipSyncAnalyzer
 from doc_auth.deepfake.exceptions import InvalidConfigError, VideoLoadError
-from doc_auth.deepfake.schemas import AudioAnalysisSchema, DeepfakeAnalysisResponse, FacePredictionSchema
-from doc_auth.deepfake.video_loader import VideoLoaderConfig, VideoStreamReader, probe_video_metadata, validate_video
+from doc_auth.deepfake.schemas import (
+    AudioAnalysisSchema,
+    DeepfakeAnalysisResponse,
+    FacePredictionSchema,
+)
+from doc_auth.deepfake.video_loader import (
+    VideoLoaderConfig,
+    VideoStreamReader,
+    probe_video_metadata,
+    validate_video,
+)
 from doc_auth.schemas.pipeline_schemas import ArtifactCheckResult, DocumentAuthSummary
 
 

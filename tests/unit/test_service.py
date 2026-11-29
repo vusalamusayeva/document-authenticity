@@ -1,5 +1,5 @@
-﻿from pathlib import Path
 import types
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -84,8 +84,12 @@ def test_run_classifier_analyze_and_summary(tmp_path: Path) -> None:
     )
     detector = types.SimpleNamespace(detect=lambda d: {"detected": True, "area_ratio": 0.9})
     meta = types.SimpleNamespace(analyze=lambda p: {"author": "test", "status": "ok"})
-    ocr = types.SimpleNamespace(check=lambda d: {"text_density": 0.4, "char_count": 120, "status": "ok"})
-    tamper = types.SimpleNamespace(detect=lambda d: {"tampered": False, "score": 0.05, "status": "ok"})
+    ocr = types.SimpleNamespace(
+        check=lambda d: {"text_density": 0.4, "char_count": 120, "status": "ok"}
+    )
+    tamper = types.SimpleNamespace(
+        detect=lambda d: {"tampered": False, "score": 0.05, "status": "ok"}
+    )
     decision = types.SimpleNamespace(
         decide=lambda f: {"status": "completed", "decision": "authentic", "risk_score": 0.1}
     )

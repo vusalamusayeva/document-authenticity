@@ -8,7 +8,6 @@ və nəticəni model registry-yə yazır.
 
 import argparse
 
-from doc_auth.fusion.decision_model import FusionDecisionModel
 from doc_auth.registry.model_registry import ModelRegistry
 
 

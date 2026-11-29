@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -63,7 +63,11 @@ def test_detect_branches_and_aliases(monkeypatch: pytest.MonkeyPatch) -> None:
     assert enc_err["status"] == "error"
 
     # Decode shape mismatch branch
-    monkeypatch.setattr(cv2, "imencode", lambda *args, **kwargs: (True, np.array([1, 2, 3], dtype=np.uint8)))
-    monkeypatch.setattr(cv2, "imdecode", lambda *args, **kwargs: np.zeros((10, 10, 3), dtype=np.uint8))
+    monkeypatch.setattr(
+        cv2, "imencode", lambda *args, **kwargs: (True, np.array([1, 2, 3], dtype=np.uint8))
+    )
+    monkeypatch.setattr(
+        cv2, "imdecode", lambda *args, **kwargs: np.zeros((10, 10, 3), dtype=np.uint8)
+    )
     dec_err = det.detect(flat)
     assert dec_err["status"] == "error"

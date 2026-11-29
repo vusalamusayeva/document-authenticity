@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import cv2
 import numpy as np
@@ -15,7 +15,7 @@ class DocumentDetector:
             raise ValueError("min_area_ratio (0.0, 1.0) aralığında olmalıdır.")
         self.min_area_ratio = min_area_ratio
 
-    def _resolve_image(self, payload: Any) -> Optional[np.ndarray]:
+    def _resolve_image(self, payload: Any) -> np.ndarray | None:
         if isinstance(payload, np.ndarray):
             return payload if payload.size > 0 else None
         if isinstance(payload, dict):
@@ -28,12 +28,17 @@ class DocumentDetector:
                 return self._resolve_image(doc_path)
         if isinstance(payload, (str, Path)):
             path = Path(payload)
-            if path.exists() and path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}:
+            if (
+                path.exists()
+                and path.is_file()
+                and path.suffix.lower()
+                in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+            ):
                 img = cv2.imread(str(path), cv2.IMREAD_COLOR)
                 return img if img is not None and img.size > 0 else None
         return None
 
-    def detect(self, payload: Any) -> Dict[str, Any]:
+    def detect(self, payload: Any) -> dict[str, Any]:
         image = self._resolve_image(payload)
         if image is None:
             passthrough = dict(payload) if isinstance(payload, dict) else {"value": payload}
@@ -64,7 +69,7 @@ class DocumentDetector:
                     found_contour = True
                     break
 
-        result: Dict[str, Any] = {
+        result: dict[str, Any] = {
             "status": "success",
             "detected": True,
             "has_contour": found_contour,
@@ -80,11 +85,11 @@ class DocumentDetector:
                     result[key] = payload[key]
         return result
 
-    def detect_document(self, payload: Any) -> Dict[str, Any]:
+    def detect_document(self, payload: Any) -> dict[str, Any]:
         return self.detect(payload)
 
-    def analyze(self, payload: Any) -> Dict[str, Any]:
+    def analyze(self, payload: Any) -> dict[str, Any]:
         return self.detect(payload)
 
-    def __call__(self, payload: Any) -> Dict[str, Any]:
+    def __call__(self, payload: Any) -> dict[str, Any]:
         return self.detect(payload)

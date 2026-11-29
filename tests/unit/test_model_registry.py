@@ -1,5 +1,5 @@
-﻿from pathlib import Path
 import inspect
+from pathlib import Path
 
 from doc_auth.utils.model_registry import ModelRecord, ModelRegistry
 
@@ -46,9 +46,10 @@ def test_model_registry_lifecycle(tmp_path: Path) -> None:
 
     models = _call_with_args(registry.list_models)
     assert models is not None
+
+
 import json
 from pathlib import Path
-from doc_auth.utils.model_registry import ModelRecord, ModelRegistry
 
 
 def test_model_registry_register_and_filter_by_name(tmp_path: Path) -> None:

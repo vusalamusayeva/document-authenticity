@@ -1,7 +1,6 @@
 import argparse
 import time
-from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import numpy as np
 
@@ -11,7 +10,7 @@ from doc_auth.deepfake.temporal_analysis import TemporalAnalyzer, assign_face_tr
 from doc_auth.deepfake.visual_detector import VisualDetector
 
 
-def run_benchmark(num_frames: int = 30, width: int = 320, height: int = 240) -> Dict[str, Any]:
+def run_benchmark(num_frames: int = 30, width: int = 320, height: int = 240) -> dict[str, Any]:
     detector = FaceDetector()
     visual = VisualDetector()
     temporal = TemporalAnalyzer()
@@ -31,17 +30,21 @@ def run_benchmark(num_frames: int = 30, width: int = 320, height: int = 240) -> 
         score = res.get("max_deepfake_score")
         if isinstance(score, (int, float)):
             scores.append(float(score))
-        track_inputs.append({
-            "frame_index": idx,
-            "timestamp": idx * 0.1,
-            "faces": [
-                {
-                    "bbox": f.get("bbox", [0, 0, 50, 50]) if isinstance(f, dict) else [0, 0, 50, 50],
-                    "score": float(score) if isinstance(score, (int, float)) else 0.0,
-                }
-                for f in (faces or [])
-            ],
-        })
+        track_inputs.append(
+            {
+                "frame_index": idx,
+                "timestamp": idx * 0.1,
+                "faces": [
+                    {
+                        "bbox": f.get("bbox", [0, 0, 50, 50])
+                        if isinstance(f, dict)
+                        else [0, 0, 50, 50],
+                        "score": float(score) if isinstance(score, (int, float)) else 0.0,
+                    }
+                    for f in (faces or [])
+                ],
+            }
+        )
 
     tracked = assign_face_tracks(track_inputs)
     temp_res = temporal.analyze(tracked)

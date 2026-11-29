@@ -71,21 +71,25 @@ def assign_face_tracks(
             else:
                 track_id = next_track_id
                 next_track_id += 1
-                active_tracks.append({
-                    "track_id": track_id,
-                    "bbox": bbox,
-                    "last_ts": ts,
-                })
+                active_tracks.append(
+                    {
+                        "track_id": track_id,
+                        "bbox": bbox,
+                        "last_ts": ts,
+                    }
+                )
                 used_track_ids.add(track_id)
 
-            tracked_records.append({
-                "track_id": track_id,
-                "frame_index": frame_idx,
-                "timestamp": ts,
-                "bbox": bbox,
-                "score": score,
-                "scene_cut": scene_cut_here,
-            })
+            tracked_records.append(
+                {
+                    "track_id": track_id,
+                    "frame_index": frame_idx,
+                    "timestamp": ts,
+                    "bbox": bbox,
+                    "score": score,
+                    "scene_cut": scene_cut_here,
+                }
+            )
 
     return tracked_records
 

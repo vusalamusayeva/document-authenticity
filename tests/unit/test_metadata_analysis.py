@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from typing import Any
 
 import fitz  # type: ignore
@@ -20,7 +20,9 @@ def test_metadata_analyzer_invalid_chunk_size_and_missing_file(tmp_path: Path) -
     assert missing_res["suspicious"] is None
 
 
-def test_metadata_analyzer_signals_and_wrappers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_metadata_analyzer_signals_and_wrappers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     zero_no_ext = tmp_path / "raw_empty"
     zero_no_ext.write_bytes(b"")
 
@@ -78,7 +80,9 @@ def test_metadata_analyzer_image_info_and_exif_editor_marker(tmp_path: Path) -> 
     assert any("photoshop" in r.lower() for r in res["reasons"])
 
 
-def test_metadata_analyzer_exif_dict_and_pdf_metadata(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_metadata_analyzer_exif_dict_and_pdf_metadata(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     img_path = tmp_path / "exif_img.jpg"
     img_path.write_bytes(b"\xff\xd8\xff\xd9")
 
@@ -90,12 +94,18 @@ def test_metadata_analyzer_exif_dict_and_pdf_metadata(monkeypatch: pytest.Monkey
         format = "JPEG"
         mode = "RGB"
         size = (30, 20)
-        info: dict[str, Any] = {"comment": "ok", "count": 3, "ratio": 1.5, "flag": True, "exif": b"raw-bytes"}
+        info: dict[str, Any] = {
+            "comment": "ok",
+            "count": 3,
+            "ratio": 1.5,
+            "flag": True,
+            "exif": b"raw-bytes",
+        }
 
         def __enter__(self) -> "_FakeImg":
             return self
 
-        def __exit__(self, *args: Any) -> None:
+        def __exit__(self, *args: object) -> None:
             return None
 
         def getexif(self) -> _FakeExif:
@@ -128,13 +138,13 @@ def test_metadata_analyzer_exif_dict_and_pdf_metadata(monkeypatch: pytest.Monkey
     assert pdf_res["metadata"]["pdf_page_count"] == 1
     assert pdf_res["metadata"]["pdf_creator"] == "LibreOffice Writer"
     assert pdf_res["suspicious"] is True
-import builtins
+
+
 import sys
 import types
 from pathlib import Path
-import pytest
 
-from doc_auth.metadata.metadata_analysis import MetadataAnalyzer
+import pytest
 
 
 def test_metadata_resolve_path_from_dict_and_parse_error_signals(
@@ -168,9 +178,9 @@ def test_metadata_resolve_path_from_dict_and_parse_error_signals(
     assert res_pdf["status"] == "success"
     assert res_pdf["suspicious"] is True
     assert any("PDF metadata-s" in r for r in res_pdf["reasons"])
-from pathlib import Path
 
-from doc_auth.metadata.metadata_analysis import MetadataAnalyzer
+
+from pathlib import Path
 
 
 def test_resolve_path_returns_none_for_missing_path_in_dict(tmp_path: Path) -> None:

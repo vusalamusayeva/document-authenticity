@@ -7,7 +7,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_score, recall_score
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+)
 from sklearn.model_selection import train_test_split
 
 from doc_auth.deepfake.visual_detector import VisualDetector
@@ -21,7 +27,9 @@ def _make_sample_face(seed: int, is_manipulated: bool) -> np.ndarray:
     img[:, :] = (base_tone, max(0, base_tone - 12), max(0, base_tone - 24))
 
     # ?z konturu v? x?susiyy?tl?ri
-    cv2.ellipse(img, (112, 118), (56, 72), 0, 0, 360, (base_tone + 15, base_tone + 5, base_tone - 5), -1)
+    cv2.ellipse(
+        img, (112, 118), (56, 72), 0, 0, 360, (base_tone + 15, base_tone + 5, base_tone - 5), -1
+    )
     cv2.circle(img, (90, 98), 8, (35, 35, 45), -1)
     cv2.circle(img, (134, 98), 8, (35, 35, 45), -1)
     cv2.line(img, (94, 152), (130, 152), (55, 50, 75), 3)
@@ -75,7 +83,7 @@ def main() -> None:
     cm = confusion_matrix(y_test, test_preds).tolist()
 
     metrics = {
-        "test_samples": int(len(y_test)),
+        "test_samples": len(y_test),
         "accuracy": round(float(accuracy_score(y_test, test_preds)), 4),
         "precision": round(float(precision_score(y_test, test_preds, zero_division=0)), 4),
         "recall": round(float(recall_score(y_test, test_preds, zero_division=0)), 4),

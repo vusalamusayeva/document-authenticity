@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
@@ -20,7 +21,9 @@ class _DummyCascade:
         return self._boxes
 
 
-def test_detect_faces_edge_cases_and_formats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_detect_faces_edge_cases_and_formats(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     assert detect_faces(None) == []  # type: ignore[arg-type]
     assert detect_faces(np.array([], dtype=np.uint8)) == []
     assert detect_faces(np.zeros((10,), dtype=np.uint8)) == []
@@ -36,7 +39,9 @@ def test_detect_faces_edge_cases_and_formats(tmp_path: Path, monkeypatch: pytest
     fallback_xml.write_text("<xml/>", encoding="utf-8")
     assert fd_mod._resolve_cascade_path() == str(fallback_xml)
 
-    monkeypatch.setattr(cv2, "CascadeClassifier", lambda p: _DummyCascade(boxes=[(5, 6, 20, 20), (10, 10, 0, 10)]))
+    monkeypatch.setattr(
+        cv2, "CascadeClassifier", lambda p: _DummyCascade(boxes=[(5, 6, 20, 20), (10, 10, 0, 10)])
+    )
 
     rgba_float = np.full((40, 50, 4), 120.0, dtype=np.float32)
     dets = detect_faces(rgba_float)
@@ -74,17 +79,14 @@ def test_face_detector_wrapper_and_errors(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(cv2, "__file__", str(tmp_path / "other" / "__init__.py"))
     with pytest.raises(ModelUnavailableError):
         fd_mod._resolve_cascade_path()
-import numpy as np
-
-from doc_auth.deepfake.face_detector import detect_faces
 
 
 def test_detect_faces_returns_empty_for_zero_height_or_width() -> None:
     zero_h = np.empty((0, 10), dtype=np.uint8)
     assert detect_faces(zero_h) == []
-import numpy as np
+
+
 import pytest
-from doc_auth.deepfake.face_detector import detect_faces
 
 
 def test_detect_faces_returns_empty_when_zero_height_or_width() -> None:

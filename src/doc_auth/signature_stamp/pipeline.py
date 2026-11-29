@@ -72,7 +72,11 @@ def analyze_signature_stamp(
             x1_c, y1_c = max(0, x1), max(0, y1)
             x2_c, y2_c = min(w, x2), min(h, y2)
 
-            sig_crop = image[y1_c:y2_c, x1_c:x2_c] if (x2_c > x1_c and y2_c > y1_c) else np.empty((0, 0), dtype=image.dtype)
+            sig_crop = (
+                image[y1_c:y2_c, x1_c:x2_c]
+                if (x2_c > x1_c and y2_c > y1_c)
+                else np.empty((0, 0), dtype=image.dtype)
+            )
             proc_sig = preprocess_signature(image, (x1_c, y1_c, x2_c, y2_c))
             processed_sigs.append(proc_sig)
 
@@ -116,7 +120,11 @@ def analyze_signature_stamp(
             x1_c, y1_c = max(0, x1), max(0, y1)
             x2_c, y2_c = min(w, x2), min(h, y2)
 
-            stamp_crop = image[y1_c:y2_c, x1_c:x2_c] if (x2_c > x1_c and y2_c > y1_c) else np.empty((0, 0), dtype=image.dtype)
+            stamp_crop = (
+                image[y1_c:y2_c, x1_c:x2_c]
+                if (x2_c > x1_c and y2_c > y1_c)
+                else np.empty((0, 0), dtype=image.dtype)
+            )
 
             stamp_tex_risk = 0.0
             if stamp_crop.size > 0:
@@ -188,19 +196,23 @@ def analyze_signature_stamp(
                     sig_risk_item = 1.0
 
                 raw_signature_match_risk = max(raw_signature_match_risk, sig_risk_item)
-                signature_verifications.append({
-                    "signature_index": sig_idx,
-                    "similarity_score": best_sim,
-                    "metrics": best_metrics,
-                    "status": status,
-                })
+                signature_verifications.append(
+                    {
+                        "signature_index": sig_idx,
+                        "similarity_score": best_sim,
+                        "metrics": best_metrics,
+                        "status": status,
+                    }
+                )
         else:
             raw_signature_match_risk = 0.2
-            signature_verifications.append({
-                "similarity_score": 0.0,
-                "metrics": {},
-                "status": "not_verified",
-            })
+            signature_verifications.append(
+                {
+                    "similarity_score": 0.0,
+                    "metrics": {},
+                    "status": "not_verified",
+                }
+            )
 
         risk_score = (
             (WEIGHT_TEXTURE * max_sig_texture_risk)
@@ -235,7 +247,15 @@ def analyze_signature_stamp(
 
     except SignatureStampError as exc:
         errors.append(str(exc))
-        safe_id = file_id if isinstance(file_id, str) and file_id and ".." not in file_id and "/" not in file_id and "\\" not in file_id else "safe_failed_doc"
+        safe_id = (
+            file_id
+            if isinstance(file_id, str)
+            and file_id
+            and ".." not in file_id
+            and "/" not in file_id
+            and "\\" not in file_id
+            else "safe_failed_doc"
+        )
         return SignatureStampResult(
             file_id=safe_id,
             status="failed",

@@ -57,7 +57,9 @@ class DeepfakePipeline:
         except TypeError:
             self.video_validator(str(path))
 
-    def _sample_frames(self, path: Path, frames: Iterable[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    def _sample_frames(
+        self, path: Path, frames: Iterable[dict[str, Any]] | None
+    ) -> list[dict[str, Any]]:
         if frames is not None:
             raw_stream = frames
         else:
@@ -69,11 +71,13 @@ class DeepfakePipeline:
         sampled: list[dict[str, Any]] = []
         for idx, item in enumerate(raw_stream):
             if isinstance(item, np.ndarray):
-                sampled.append({
-                    "frame": item,
-                    "frame_index": idx,
-                    "timestamp": None,
-                })
+                sampled.append(
+                    {
+                        "frame": item,
+                        "frame_index": idx,
+                        "timestamp": None,
+                    }
+                )
             elif isinstance(item, dict) and "frame" in item:
                 entry = dict(item)
                 entry.setdefault("frame_index", idx)
@@ -86,7 +90,9 @@ class DeepfakePipeline:
         video_path: Any,
         frames: Iterable[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
-        if isinstance(video_path, (bytes, bytearray, memoryview)) or not isinstance(video_path, (str, Path)):
+        if isinstance(video_path, (bytes, bytearray, memoryview)) or not isinstance(
+            video_path, (str, Path)
+        ):
             return {
                 "status": "failed",
                 "is_deepfake": None,
@@ -234,11 +240,13 @@ class DeepfakePipeline:
             ts = item.get("timestamp")
             faces = self.face_detector.detect_faces(frame)
             if not faces:
-                frame_face_items.append({
-                    "frame_index": frame_idx,
-                    "timestamp": ts if ts is not None else float(idx),
-                    "faces": [],
-                })
+                frame_face_items.append(
+                    {
+                        "frame_index": frame_idx,
+                        "timestamp": ts if ts is not None else float(idx),
+                        "faces": [],
+                    }
+                )
                 continue
             total_faces += len(faces)
             frame_pred = self.visual_detector.analyze_frame(frame, faces=faces)
@@ -249,16 +257,25 @@ class DeepfakePipeline:
                     entry["frame_index"] = frame_idx
                     entry["timestamp"] = ts
                     all_face_predictions.append(entry)
-                    frame_faces_payload.append({
-                        "bbox": entry.get("bbox", faces[i_f].get("bbox", [0, 0, 0, 0]) if i_f < len(faces) else [0, 0, 0, 0]),
-                        "score": entry.get("score", 0.0),
-                        "is_deepfake": entry.get("is_deepfake", False),
-                    })
-            frame_face_items.append({
-                "frame_index": frame_idx,
-                "timestamp": ts if ts is not None else float(idx),
-                "faces": frame_faces_payload,
-            })
+                    frame_faces_payload.append(
+                        {
+                            "bbox": entry.get(
+                                "bbox",
+                                faces[i_f].get("bbox", [0, 0, 0, 0])
+                                if i_f < len(faces)
+                                else [0, 0, 0, 0],
+                            ),
+                            "score": entry.get("score", 0.0),
+                            "is_deepfake": entry.get("is_deepfake", False),
+                        }
+                    )
+            frame_face_items.append(
+                {
+                    "frame_index": frame_idx,
+                    "timestamp": ts if ts is not None else float(idx),
+                    "faces": frame_faces_payload,
+                }
+            )
 
         if total_faces == 0 or not all_face_predictions:
             return {

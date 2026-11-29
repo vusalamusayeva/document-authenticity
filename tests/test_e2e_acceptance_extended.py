@@ -1,8 +1,9 @@
-import pytest
-from pathlib import Path
 import io
-from PIL import Image
+from pathlib import Path
+
+import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from doc_auth.api import create_app
 
@@ -36,7 +37,9 @@ def test_document_analyze_valid_image_schema():
 def test_reject_corrupted_or_oversized_upload():
     app = create_app()
     client = TestClient(app)
-    bad_ext = client.post("/v1/analyze", files={"file": ("malware.exe", b"MZ\x90\x00", "application/octet-stream")})
+    bad_ext = client.post(
+        "/v1/analyze", files={"file": ("malware.exe", b"MZ\x90\x00", "application/octet-stream")}
+    )
     assert bad_ext.status_code == 400
 
 

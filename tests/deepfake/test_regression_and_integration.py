@@ -66,7 +66,9 @@ def test_no_face_and_no_frames_never_return_fake_or_real(tmp_path: Path) -> None
         audio_analyzer=SilentAudio(),
     )
     blank = np.zeros((128, 128, 3), dtype=np.uint8)
-    res_no_face = pipe_no_face.run(tmp_path / "video.mp4", frames=[{"frame": blank, "timestamp": 0.0}])
+    res_no_face = pipe_no_face.run(
+        tmp_path / "video.mp4", frames=[{"frame": blank, "timestamp": 0.0}]
+    )
     assert res_no_face["status"] == "no_face"
     assert res_no_face["is_deepfake"] is None
     assert res_no_face["faces_detected"] == 0
@@ -147,16 +149,22 @@ def test_invalid_configs_and_invalid_scores_raise_errors() -> None:
         validate_score_value(float("nan"), "score")
 
     with pytest.raises(ValueError):
-        calculate_risk_score({
-            "visual": {"status": "success", "score": 1.2},
-        })
+        calculate_risk_score(
+            {
+                "visual": {"status": "success", "score": 1.2},
+            }
+        )
 
 
 def test_api_upload_size_limit_and_decision_flow() -> None:
     app = FastAPI()
     attach_deepfake_router(
         app,
-        pipeline_runner=lambda _path: {"status": "success", "is_deepfake": True, "risk_score": 0.85},
+        pipeline_runner=lambda _path: {
+            "status": "success",
+            "is_deepfake": True,
+            "risk_score": 0.85,
+        },
         max_upload_bytes=64,
     )
     client = TestClient(app)

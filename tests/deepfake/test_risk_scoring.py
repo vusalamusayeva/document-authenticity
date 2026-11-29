@@ -1,4 +1,5 @@
-﻿import pytest
+import pytest
+
 from doc_auth.deepfake.exceptions import InvalidConfigError
 from doc_auth.deepfake.risk_scoring import (
     DeepfakeRiskScorer,

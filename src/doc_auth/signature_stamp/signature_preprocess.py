@@ -4,7 +4,9 @@ import numpy as np
 from .exceptions import SignatureStampError
 
 
-def preprocess_signature(image: np.ndarray, bbox: tuple[int, int, int, int] | None = None) -> np.ndarray:
+def preprocess_signature(
+    image: np.ndarray, bbox: tuple[int, int, int, int] | None = None
+) -> np.ndarray:
     try:
         if image is None or image.size == 0:
             raise SignatureStampError("Giriş şəkli boşdur.")
@@ -19,13 +21,17 @@ def preprocess_signature(image: np.ndarray, bbox: tuple[int, int, int, int] | No
         if img_cropped.size == 0:
             img_cropped = img_copy
 
-        gray = cv2.cvtColor(img_cropped, cv2.COLOR_BGR2GRAY) if len(img_cropped.shape) == 3 else img_cropped
+        gray = (
+            cv2.cvtColor(img_cropped, cv2.COLOR_BGR2GRAY)
+            if len(img_cropped.shape) == 3
+            else img_cropped
+        )
         _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
 
         coords = cv2.findNonZero(thresh)
         if coords is not None:
             x, y, w, h = cv2.boundingRect(coords)
-            signature_roi = thresh[y:y+h, x:x+w]
+            signature_roi = thresh[y : y + h, x : x + w]
         else:
             signature_roi = thresh
 
@@ -43,7 +49,7 @@ def preprocess_signature(image: np.ndarray, bbox: tuple[int, int, int, int] | No
 
         y_offset = (target_h - new_h) // 2
         x_offset = (target_w - new_w) // 2
-        standard_img[y_offset:y_offset+new_h, x_offset:x_offset+new_w] = 255 - resized
+        standard_img[y_offset : y_offset + new_h, x_offset : x_offset + new_w] = 255 - resized
 
         return standard_img
 

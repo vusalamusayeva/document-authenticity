@@ -43,7 +43,8 @@ class OCRChecker:
             if (
                 path.exists()
                 and path.is_file()
-                and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
+                and path.suffix.lower()
+                in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
             ):
                 img = cv2.imread(str(path), cv2.IMREAD_COLOR)
                 return img if img is not None and img.size > 0 else None
@@ -122,7 +123,9 @@ class OCRChecker:
     def _run_easyocr(self, gray: np.ndarray) -> dict[str, Any]:
         import easyocr  # type: ignore
 
-        reader = easyocr.Reader([self.lang if len(self.lang) == 2 else "en"], gpu=False, verbose=False)
+        reader = easyocr.Reader(
+            [self.lang if len(self.lang) == 2 else "en"], gpu=False, verbose=False
+        )
         results = reader.readtext(gray)
         words: list[str] = []
         confidences: list[float] = []
@@ -169,7 +172,14 @@ class OCRChecker:
             try:
                 ocr_out = runner(gray)
                 break
-            except (OSError, RuntimeError, ValueError, TypeError, AttributeError, ImportError) as exc:
+            except (
+                OSError,
+                RuntimeError,
+                ValueError,
+                TypeError,
+                AttributeError,
+                ImportError,
+            ) as exc:
                 engine_errors.append(f"{runner.__name__}: {exc}")
 
         if ocr_out is None:
@@ -182,7 +192,9 @@ class OCRChecker:
                 "fields": [],
                 "text_density": text_density,
                 "min_text_density": self.min_text_density,
-                "error": " | ".join(engine_errors) if engine_errors else "OCR m?h?rriki ?l?atan deyil.",
+                "error": " | ".join(engine_errors)
+                if engine_errors
+                else "OCR m?h?rriki ?l?atan deyil.",
                 "reason": "Real OCR m?h?rriki i?l?dil? bilm?di; n?tic? etibarl? m?tn ??xar??? kimi t?qdim olunmur.",
             }
 

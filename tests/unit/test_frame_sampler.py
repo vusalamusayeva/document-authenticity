@@ -1,5 +1,5 @@
-﻿from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -12,8 +12,8 @@ from doc_auth.deepfake.frame_sampler import FrameSampler, FrameSamplingConfig, s
 class _FakeCap:
     def __init__(
         self,
-        frames: List[Tuple[bool, Any]],
-        pos_msec_seq: List[float] | None = None,
+        frames: list[tuple[bool, Any]],
+        pos_msec_seq: list[float] | None = None,
         native_fps: float = 0.0,
         boom_on_read: bool = False,
     ) -> None:
@@ -33,7 +33,7 @@ class _FakeCap:
             return 0.0
         return 0.0
 
-    def read(self) -> Tuple[bool, Any]:
+    def read(self) -> tuple[bool, Any]:
         if self._boom_on_read:
             raise RuntimeError("cap read failure")
         if self._idx >= len(self._frames):
@@ -44,7 +44,7 @@ class _FakeCap:
 
 
 class _FakeReader:
-    def __init__(self, cap: _FakeCap, metadata: Dict[str, Any] | None = None) -> None:
+    def __init__(self, cap: _FakeCap, metadata: dict[str, Any] | None = None) -> None:
         self.cap = cap
         self.metadata = metadata if metadata is not None else {}
 
@@ -66,7 +66,9 @@ def test_frame_sampling_config_validation() -> None:
         FrameSamplingConfig(max_frames=0)
 
 
-def test_sample_video_frames_and_sampler_wrappers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_sample_video_frames_and_sampler_wrappers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     dummy_video = tmp_path / "sample.mp4"
     dummy_video.write_bytes(b"fake")
 
@@ -80,7 +82,9 @@ def test_sample_video_frames_and_sampler_wrappers(monkeypatch: pytest.MonkeyPatc
         pos_msec_seq=[0.0, 0.0, 0.0],
         native_fps=0.0,
     )
-    monkeypatch.setattr(fs_mod, "VideoStreamReader", lambda path, cfg: _FakeReader(cap, metadata={"fps": None}))
+    monkeypatch.setattr(
+        fs_mod, "VideoStreamReader", lambda path, cfg: _FakeReader(cap, metadata={"fps": None})
+    )
 
     sampler = FrameSampler(sampling_fps=25.0, max_frames=2)
     stream_items = list(sampler.sample_frames(dummy_video))
@@ -92,7 +96,9 @@ def test_sample_video_frames_and_sampler_wrappers(monkeypatch: pytest.MonkeyPatc
     assert len(collected) == 1
 
     cap2 = _FakeCap(frames=[(True, f1), (True, f2)], pos_msec_seq=[1500.0, 2500.0], native_fps=30.0)
-    monkeypatch.setattr(fs_mod, "VideoStreamReader", lambda path, cfg: _FakeReader(cap2, metadata={"fps": 30.0}))
+    monkeypatch.setattr(
+        fs_mod, "VideoStreamReader", lambda path, cfg: _FakeReader(cap2, metadata={"fps": 30.0})
+    )
     via_call = list(sampler(dummy_video))
     assert len(via_call) == 2
     assert via_call[0]["timestamp"] == pytest.approx(1.5)
@@ -103,13 +109,12 @@ def test_sample_video_frames_and_sampler_wrappers(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(fs_mod, "VideoStreamReader", lambda path, cfg: _FakeReader(boom_cap))
     with pytest.raises(VideoValidationError):
         list(sample_video_frames(dummy_video))
+
+
 from pathlib import Path
 from typing import Any
-import pytest
 
-from doc_auth.deepfake import frame_sampler as fs_mod
-from doc_auth.deepfake.exceptions import InvalidConfigError
-from doc_auth.deepfake.frame_sampler import sample_video_frames
+import pytest
 
 
 def test_sample_video_frames_reraises_invalid_config_error(
@@ -133,7 +138,7 @@ def test_sample_video_frames_reraises_invalid_config_error(
         def __enter__(self) -> "_DummyReader":
             return self
 
-        def __exit__(self, *_args: Any) -> None:
+        def __exit__(self, *_args: object) -> None:
             return None
 
     monkeypatch.setattr(fs_mod, "VideoStreamReader", _DummyReader)

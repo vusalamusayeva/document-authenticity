@@ -1,6 +1,6 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterator, List, Optional
 
 import numpy as np
 
@@ -29,9 +29,9 @@ class FrameSamplingConfig:
 
 def sample_video_frames(
     video_path: str | Path,
-    sampling_config: Optional[FrameSamplingConfig] = None,
-    validation_config: Optional[VideoValidationConfig] = None,
-) -> Iterator[Dict[str, object]]:
+    sampling_config: FrameSamplingConfig | None = None,
+    validation_config: VideoValidationConfig | None = None,
+) -> Iterator[dict[str, object]]:
     s_cfg = sampling_config or FrameSamplingConfig()
     v_cfg = validation_config or VideoValidationConfig()
 
@@ -83,20 +83,20 @@ class FrameSampler:
         self,
         sampling_fps: float = 2.0,
         max_frames: int = 32,
-        validation_config: Optional[VideoValidationConfig] = None,
+        validation_config: VideoValidationConfig | None = None,
     ) -> None:
         self.config = FrameSamplingConfig(sampling_fps=sampling_fps, max_frames=max_frames)
         self.validation_config = validation_config or VideoValidationConfig()
 
-    def sample_frames(self, video_path: str | Path) -> Iterator[Dict[str, object]]:
+    def sample_frames(self, video_path: str | Path) -> Iterator[dict[str, object]]:
         return sample_video_frames(
             video_path=video_path,
             sampling_config=self.config,
             validation_config=self.validation_config,
         )
 
-    def sample(self, video_path: str | Path) -> List[Dict[str, object]]:
+    def sample(self, video_path: str | Path) -> list[dict[str, object]]:
         return list(self.sample_frames(video_path))
 
-    def __call__(self, video_path: str | Path) -> Iterator[Dict[str, object]]:
+    def __call__(self, video_path: str | Path) -> Iterator[dict[str, object]]:
         return self.sample_frames(video_path)

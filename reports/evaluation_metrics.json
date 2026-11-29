@@ -1,0 +1,36 @@
+{
+  "status": "local_synthetic_and_benchmark_only",
+  "note": "External licensed real-world benchmark dataset is not present in the repository; metrics below reflect local fixture/synthetic checks only.",
+  "fixture_metrics": {
+    "samples": 8,
+    "confusion_matrix": [
+      [
+        3,
+        1
+      ],
+      [
+        1,
+        3
+      ]
+    ],
+    "precision": 0.75,
+    "recall": 0.75,
+    "f1": 0.75,
+    "accuracy": 0.75
+  },
+  "deepfake_smoke_benchmark": {
+    "frames": 10,
+    "resolution": "160x120",
+    "elapsed_sec": 0.5614,
+    "fps": 17.81,
+    "aggregated_score": 0.0,
+    "temporal_summary": {
+      "status": "no_data",
+      "temporal_score": null,
+      "temporal_risk": null,
+      "high_jumps": 0,
+      "scene_cuts_ignored": 0,
+      "tracks_analyzed": 0
+    }
+  }
+}

@@ -1,4 +1,4 @@
-﻿import json
+import json
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +32,9 @@ def _valid_npz_kwargs(input_size: tuple[int, int] = (32, 32)) -> dict[str, Any]:
     }
 
 
-def test_visual_detector_weight_validation_errors(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_visual_detector_weight_validation_errors(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     with pytest.raises(InvalidConfigError):
         VisualDetector(threshold=1.5)
     with pytest.raises(InvalidConfigError):
@@ -127,7 +129,9 @@ def test_visual_detector_npz_validation_and_frame_analysis(tmp_path: Path) -> No
     assert out["face_predictions"][0]["is_deepfake"] is True
 
     assert det.analyze_frame(np.empty((0, 0, 3), dtype=np.uint8))["status"] == "invalid_frame"
-    no_face = VisualDetector(model_path=p_ok, face_detector=_DummyFaceDetector([]), input_size=(32, 32))  # type: ignore[arg-type]
+    no_face = VisualDetector(
+        model_path=p_ok, face_detector=_DummyFaceDetector([]), input_size=(32, 32)
+    )  # type: ignore[arg-type]
     assert no_face.analyze_frame(frame)["status"] == "no_face"
     assert no_face._compute_region_score(np.array([], dtype=np.uint8)) == 0.0
 
@@ -156,7 +160,9 @@ def test_visual_detector_torch_branches(monkeypatch: pytest.MonkeyPatch, tmp_pat
         det_mod._compute_region_score(np.ones((12, 12, 3), dtype=np.uint8))
 
     # dict with state_dict and module. prefix
-    monkeypatch.setattr(vd_mod.torch, "load", lambda *args, **kwargs: {"state_dict": {"module.fc.weight": 1}})
+    monkeypatch.setattr(
+        vd_mod.torch, "load", lambda *args, **kwargs: {"state_dict": {"module.fc.weight": 1}}
+    )
     det_sd = VisualDetector(checkpoint_path=pt_path)
     assert det_sd.load_model()["backend"] == "torch_checkpoint"
     assert det_sd._model == {"fc.weight": 1}
@@ -170,15 +176,13 @@ def test_visual_detector_torch_branches(monkeypatch: pytest.MonkeyPatch, tmp_pat
     monkeypatch.setattr(vd_mod.torch, "load", lambda *args, **kwargs: 12345)
     with pytest.raises(ModelUnavailableError):
         VisualDetector(checkpoint_path=pt_path).load_model()
+
+
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
-
-from doc_auth.deepfake import visual_detector as vd_mod
-from doc_auth.deepfake.exceptions import ModelUnavailableError
-from doc_auth.deepfake.visual_detector import VisualDetector
 
 
 def _save_valid_npz(path: Path, input_size: tuple[int, int] = (224, 224)) -> None:
@@ -267,13 +271,12 @@ def test_visual_detector_torch_checkpoint_and_missing_weights_error(
     det5 = VisualDetector(checkpoint_path=pt_path)
     with pytest.raises(ModelUnavailableError):
         det5.load_model()
+
+
 from pathlib import Path
+
 import numpy as np
 import pytest
-
-from doc_auth.deepfake import visual_detector as vd_mod
-from doc_auth.deepfake.exceptions import ModelUnavailableError
-from doc_auth.deepfake.visual_detector import VisualDetector
 
 
 @pytest.mark.skipif(vd_mod.torch is None or vd_mod.nn is None, reason="PyTorch required")

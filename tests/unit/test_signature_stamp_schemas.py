@@ -1,5 +1,5 @@
-﻿from pydantic import ValidationError
 import pytest
+from pydantic import ValidationError
 
 from doc_auth.signature_stamp.schemas import BoundingBox, SignatureStampResult
 

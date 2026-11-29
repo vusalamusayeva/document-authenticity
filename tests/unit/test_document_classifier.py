@@ -1,5 +1,5 @@
-﻿from pathlib import Path
 import pickle
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -124,11 +124,9 @@ def test_fit_errors_predict_classify_evaluate_and_persistence(tmp_path: Path) ->
         pickle.dump({"not": "a classifier"}, f)
     with pytest.raises(TypeError):
         DocumentClassifier.load(str(wrong_type_path))
-from pathlib import Path
-import numpy as np
-import pytest
 
-from doc_auth.classification.document_classifier import DocumentClassifier
+
+from pathlib import Path
 
 
 def test_document_classifier_single_class_fit_and_single_path_predict_proba(

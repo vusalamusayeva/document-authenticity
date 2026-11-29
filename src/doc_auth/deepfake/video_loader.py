@@ -142,7 +142,9 @@ def validate_video(
     if cfg.max_width is not None and meta["width"] > cfg.max_width:
         raise VideoValidationError(f"Video eni ({meta['width']}) limiti ({cfg.max_width}) aşır.")
     if cfg.max_height is not None and meta["height"] > cfg.max_height:
-        raise VideoValidationError(f"Video hündürlüyü ({meta['height']}) limiti ({cfg.max_height}) aşır.")
+        raise VideoValidationError(
+            f"Video hündürlüyü ({meta['height']}) limiti ({cfg.max_height}) aşır."
+        )
     return meta
 
 

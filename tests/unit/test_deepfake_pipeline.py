@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -20,11 +20,17 @@ class _StubVisualDetector:
     def verify_model_weights(self) -> bool:
         return True
 
-    def analyze_frame(self, frame: np.ndarray, faces: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    def analyze_frame(
+        self, frame: np.ndarray, faces: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         return {
             "status": "success",
             "face_predictions": [
-                {"bbox": [1, 1, 10, 10], "score": self._score, "is_deepfake": self._score >= self.threshold}
+                {
+                    "bbox": [1, 1, 10, 10],
+                    "score": self._score,
+                    "is_deepfake": self._score >= self.threshold,
+                }
             ],
         }
 
@@ -114,14 +120,14 @@ def test_pipeline_without_risk_scorer_and_validator_exception(tmp_path: Path) ->
     assert out["is_deepfake"] is True
     assert out["risk_score"] == pytest.approx(0.85)
     assert pipe_no_scorer is not None
+
+
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pytest
 
 from doc_auth.deepfake.exceptions import ModelUnavailableError, VideoValidationError
-from doc_auth.deepfake.pipeline import DeepfakePipeline
 
 
 class _DummyFaceDetector:
@@ -139,10 +145,14 @@ class _DummyVisualDetector:
             raise ModelUnavailableError("weights missing")
         return True
 
-    def analyze_frame(self, frame: np.ndarray, faces: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    def analyze_frame(
+        self, frame: np.ndarray, faces: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         return {
             "status": "success",
-            "face_predictions": [{"face_index": 0, "bbox": [2, 2, 20, 20], "score": 0.85, "is_deepfake": True}],
+            "face_predictions": [
+                {"face_index": 0, "bbox": [2, 2, 20, 20], "score": 0.85, "is_deepfake": True}
+            ],
         }
 
 
@@ -165,7 +175,9 @@ def test_pipeline_remaining_branches(tmp_path: Path) -> None:
         face_detector=_DummyFaceDetector(),  # type: ignore[arg-type]
         visual_detector=_DummyVisualDetector(threshold=0.5),  # type: ignore[arg-type]
         audio_analyzer=_DummyAudioAnalyzer(),  # type: ignore[arg-type]
-        frame_sampler=lambda _p: [{"frame": np.zeros((24, 24, 3), dtype=np.uint8), "frame_index": 0, "timestamp": 0.0}],
+        frame_sampler=lambda _p: [
+            {"frame": np.zeros((24, 24, 3), dtype=np.uint8), "frame_index": 0, "timestamp": 0.0}
+        ],
         temporal_analyzer=_DummyTemporalAnalyzer(),  # type: ignore[arg-type]
         risk_scorer=None,
         video_validator=lambda _p: None,

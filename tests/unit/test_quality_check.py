@@ -82,7 +82,12 @@ def test_quality_dict_blur_brightness_and_run_quality_check() -> None:
 
     full_res = qc.run_quality_check(
         sharp,
-        config={"blur_threshold": 10.0, "min_brightness": 20.0, "max_brightness": 240.0, "denoise": False},
+        config={
+            "blur_threshold": 10.0,
+            "min_brightness": 20.0,
+            "max_brightness": 240.0,
+            "denoise": False,
+        },
     )
     assert full_res["status"] == "passed"
     assert full_res["passed"] is True
@@ -102,7 +107,13 @@ def test_quality_check_deskew_negative_45_and_quality_dict_iter(
     )
     out = preprocess_image(
         img,
-        config={"grayscale": True, "denoise": False, "contrast": False, "deskew": True, "binarization": False},
+        config={
+            "grayscale": True,
+            "denoise": False,
+            "contrast": False,
+            "deskew": True,
+            "binarization": False,
+        },
     )
     assert out.shape == (80, 120)
 

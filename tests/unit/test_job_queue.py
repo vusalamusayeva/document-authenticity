@@ -1,4 +1,4 @@
-﻿import json
+import json
 import time
 from pathlib import Path
 from typing import Any
@@ -90,15 +90,22 @@ def test_background_worker_validation_success_and_failure() -> None:
 
     final_ok = q.get_status(ok_id)
     final_fail = q.get_status(fail_id)
-    assert final_ok is not None and final_ok["status"] == "completed" and final_ok["result"] == {"done": True}
-    assert final_fail is not None and final_fail["status"] == "failed" and final_fail["error_type"] == "RuntimeError"
+    assert (
+        final_ok is not None
+        and final_ok["status"] == "completed"
+        and final_ok["result"] == {"done": True}
+    )
+    assert (
+        final_fail is not None
+        and final_fail["status"] == "failed"
+        and final_fail["error_type"] == "RuntimeError"
+    )
 
     rec = JobRecord.from_dict({"job_id": "rec-1"})
     assert rec.to_dict()["job_id"] == "rec-1"
-import json
+
+
 from pathlib import Path
-import pytest
-from doc_auth.utils.job_queue import JobQueue, JobRecord
 
 
 def test_load_from_disk_ignores_non_dict_json_root(tmp_path: Path) -> None:

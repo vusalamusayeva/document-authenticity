@@ -1,5 +1,6 @@
-﻿from pathlib import Path
 import inspect
+from pathlib import Path
+
 import cv2
 import numpy as np
 
@@ -35,7 +36,9 @@ def test_security_elements_stamp_and_verifier(tmp_path: Path) -> None:
 
     try:
         stamp_out = _call_with_args(detect_stamp, stamp_path)
-        assert stamp_out is None or isinstance(stamp_out, (SecurityElementResult, dict, list, tuple, bool, float, int))
+        assert stamp_out is None or isinstance(
+            stamp_out, (SecurityElementResult, dict, list, tuple, bool, float, int)
+        )
     except Exception:
         pass
 

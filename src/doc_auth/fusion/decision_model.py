@@ -41,45 +41,76 @@ class DecisionModel:
             w = 0.50
             risk_points += w * val
             weight_sum += w
-            contributions.append({"signal": "forensics.tampering_score", "weight": w, "value": val, "weighted_risk": round(w * val, 4)})
+            contributions.append(
+                {
+                    "signal": "forensics.tampering_score",
+                    "weight": w,
+                    "value": val,
+                    "weighted_risk": round(w * val, 4),
+                }
+            )
         elif forensics.get("tampered") is True:
             w = 0.50
             risk_points += w
             weight_sum += w
-            contributions.append({"signal": "forensics.tampered", "weight": w, "value": 1.0, "weighted_risk": w})
+            contributions.append(
+                {"signal": "forensics.tampered", "weight": w, "value": 1.0, "weighted_risk": w}
+            )
 
         if metadata.get("suspicious") is True:
             w = 0.20
             risk_points += w
             weight_sum += w
-            contributions.append({"signal": "metadata.suspicious", "weight": w, "value": 1.0, "weighted_risk": w})
+            contributions.append(
+                {"signal": "metadata.suspicious", "weight": w, "value": 1.0, "weighted_risk": w}
+            )
         elif metadata.get("status") == "success":
             w = 0.20
             weight_sum += w
-            contributions.append({"signal": "metadata.suspicious", "weight": w, "value": 0.0, "weighted_risk": 0.0})
+            contributions.append(
+                {"signal": "metadata.suspicious", "weight": w, "value": 0.0, "weighted_risk": 0.0}
+            )
 
         if ocr.get("suspicious") is True:
             w = 0.15
             risk_points += w
             weight_sum += w
-            contributions.append({"signal": "ocr.suspicious", "weight": w, "value": 1.0, "weighted_risk": w})
+            contributions.append(
+                {"signal": "ocr.suspicious", "weight": w, "value": 1.0, "weighted_risk": w}
+            )
         elif ocr.get("status") == "success":
             w = 0.15
             weight_sum += w
-            contributions.append({"signal": "ocr.suspicious", "weight": w, "value": 0.0, "weighted_risk": 0.0})
+            contributions.append(
+                {"signal": "ocr.suspicious", "weight": w, "value": 0.0, "weighted_risk": 0.0}
+            )
 
         cls_status = classification.get("status")
         if cls_status == "inconclusive":
             w = 0.15
             risk_points += w * 0.5
             weight_sum += w
-            contributions.append({"signal": "classification.inconclusive", "weight": w, "value": 0.5, "weighted_risk": round(w * 0.5, 4)})
+            contributions.append(
+                {
+                    "signal": "classification.inconclusive",
+                    "weight": w,
+                    "value": 0.5,
+                    "weighted_risk": round(w * 0.5, 4),
+                }
+            )
         elif cls_status == "success":
             w = 0.15
             is_unknown = 1.0 if classification.get("document_type") == "unknown" else 0.0
             risk_points += w * is_unknown
             weight_sum += w
-            contributions.append({"signal": "classification.document_type", "weight": w, "value": is_unknown, "weighted_risk": round(w * is_unknown, 4)})
+            contributions.append(
+                {
+                    "signal": "classification.document_type",
+                    "weight": w,
+                    "value": is_unknown,
+                    "weighted_risk": round(w * is_unknown, 4),
+                }
+            )
 
         if weight_sum <= 0.0:
             return {

@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+from pathlib import Path
+
 import pytest
 
 from doc_auth.ingestion.dataset_loader import DatasetLoader
@@ -28,7 +29,9 @@ def test_dataset_loader_file_and_custom_extensions(tmp_path: Path) -> None:
     assert custom_loader(doc)["file_name"] == "passport.pdf"
 
 
-def test_dataset_loader_directory_and_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_dataset_loader_directory_and_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     loader = DatasetLoader()
     dataset_dir = tmp_path / "batch"
     dataset_dir.mkdir()
@@ -53,7 +56,17 @@ def test_dataset_loader_directory_and_errors(tmp_path: Path, monkeypatch: pytest
 
     special = tmp_path / "special_obj"
     special.write_text("x", encoding="utf-8")
-    monkeypatch.setattr(Path, "is_file", lambda self: False if self == special else Path.is_file.__wrapped__(self) if hasattr(Path.is_file, "__wrapped__") else False)
+    monkeypatch.setattr(
+        Path,
+        "is_file",
+        lambda self: (
+            False
+            if self == special
+            else Path.is_file.__wrapped__(self)
+            if hasattr(Path.is_file, "__wrapped__")
+            else False
+        ),
+    )
     monkeypatch.setattr(Path, "is_dir", lambda self: False if self == special else False)
     with pytest.raises(ValueError):
         loader.load(special)

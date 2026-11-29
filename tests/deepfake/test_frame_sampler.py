@@ -1,6 +1,8 @@
 import pytest
-from doc_auth.deepfake.frame_sampler import FrameSampler
+
 from doc_auth.deepfake.exceptions import VideoLoadError
+from doc_auth.deepfake.frame_sampler import FrameSampler
+
 
 def test_frame_sampler_invalid_path():
     sampler = FrameSampler()

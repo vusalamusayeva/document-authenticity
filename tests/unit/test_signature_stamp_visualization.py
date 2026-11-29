@@ -1,8 +1,7 @@
-﻿from pathlib import Path
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
-import pytest
 
 from doc_auth.signature_stamp.visualization import visualize_results
 

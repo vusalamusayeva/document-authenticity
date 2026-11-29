@@ -1,13 +1,16 @@
-﻿import asyncio
+import asyncio
 from io import BytesIO
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.testclient import TestClient
-import pytest
 
 from doc_auth.deepfake import api as df_api
-from doc_auth.deepfake.exceptions import InvalidConfigError, ModelUnavailableError, VideoValidationError
+from doc_auth.deepfake.exceptions import (
+    ModelUnavailableError,
+    VideoValidationError,
+)
 
 
 class _DummyDetector:
@@ -111,11 +114,15 @@ def test_analyze_endpoint_status_codes_and_edge_cases(monkeypatch: pytest.Monkey
     assert res_empty_bytes.status_code == 400
 
     # 3. Exceeding max_upload_bytes -> 413
-    small_router = df_api.create_deepfake_router(pipeline_runner=lambda p: {"ok": True}, max_upload_bytes=4)
+    small_router = df_api.create_deepfake_router(
+        pipeline_runner=lambda p: {"ok": True}, max_upload_bytes=4
+    )
     app_small = FastAPI()
     app_small.include_router(small_router)
     client_small = TestClient(app_small)
-    res_413 = client_small.post("/deepfake/analyze", files={"file": ("a.mp4", b"12345", "video/mp4")})
+    res_413 = client_small.post(
+        "/deepfake/analyze", files={"file": ("a.mp4", b"12345", "video/mp4")}
+    )
     assert res_413.status_code == 413
 
     # 4. Non-dict result -> wrapped in {"status": "success", "result": ...}
@@ -143,7 +150,12 @@ def test_analyze_endpoint_status_codes_and_edge_cases(monkeypatch: pytest.Monkey
         app_422,
         pipeline_runner=lambda p: (_ for _ in ()).throw(VideoValidationError("bad video")),
     )
-    assert TestClient(app_422).post("/deepfake/analyze", files={"file": ("a.mp4", b"abc", "video/mp4")}).status_code == 422
+    assert (
+        TestClient(app_422)
+        .post("/deepfake/analyze", files={"file": ("a.mp4", b"abc", "video/mp4")})
+        .status_code
+        == 422
+    )
 
     # 7. ModelUnavailableError raised in runner -> 503
     app_503_exc = FastAPI()
@@ -151,7 +163,12 @@ def test_analyze_endpoint_status_codes_and_edge_cases(monkeypatch: pytest.Monkey
         app_503_exc,
         pipeline_runner=lambda p: (_ for _ in ()).throw(ModelUnavailableError("no model")),
     )
-    assert TestClient(app_503_exc).post("/deepfake/analyze", files={"file": ("a.mp4", b"abc", "video/mp4")}).status_code == 503
+    assert (
+        TestClient(app_503_exc)
+        .post("/deepfake/analyze", files={"file": ("a.mp4", b"abc", "video/mp4")})
+        .status_code
+        == 503
+    )
 
     # 8. Unexpected exception -> 500 + unlink OSError handled silently
     orig_unlink = Path.unlink
@@ -167,16 +184,19 @@ def test_analyze_endpoint_status_codes_and_edge_cases(monkeypatch: pytest.Monkey
         app_500,
         pipeline_runner=lambda p: (_ for _ in ()).throw(RuntimeError("boom")),
     )
-    assert TestClient(app_500).post("/deepfake/analyze", files={"file": ("a.mp4", b"abc", "video/mp4")}).status_code == 500
+    assert (
+        TestClient(app_500)
+        .post("/deepfake/analyze", files={"file": ("a.mp4", b"abc", "video/mp4")})
+        .status_code
+        == 500
+    )
     monkeypatch.setattr(Path, "unlink", orig_unlink)
+
+
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-import pytest
 
-from doc_auth.deepfake import api as df_api
-from doc_auth.deepfake.exceptions import ModelUnavailableError
+import pytest
 
 
 def test_deepfake_readiness_ready_and_default_runner_unavailable(
@@ -204,18 +224,21 @@ def test_deepfake_readiness_ready_and_default_runner_unavailable(
     with pytest.raises(ModelUnavailableError):
         router_unavail.state["pipeline"]  # ensure state is accessible
         endpoint = next(
-            r.endpoint for r in router_unavail.routes if getattr(r, "path", None) == "/deepfake/analyze"
+            r.endpoint
+            for r in router_unavail.routes
+            if getattr(r, "path", None) == "/deepfake/analyze"
         )
         # Call default runner directly via closure inspection
         for cell in endpoint.__closure__ or ():
-            if callable(cell.cell_contents) and getattr(cell.cell_contents, "__name__", "") == "_default_runner":
+            if (
+                callable(cell.cell_contents)
+                and getattr(cell.cell_contents, "__name__", "") == "_default_runner"
+            ):
                 cell.cell_contents(sample)
                 break
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-import pytest
 
-from doc_auth.deepfake import api as df_api
+
+import pytest
 
 
 def test_default_runner_executes_active_pipeline_run(

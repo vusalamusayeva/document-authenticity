@@ -1,4 +1,4 @@
-﻿import cv2
+import cv2
 import numpy as np
 import pytest
 
@@ -22,7 +22,9 @@ def test_preprocess_signature_branches_and_errors(monkeypatch: pytest.MonkeyPatc
     assert res_valid.dtype == np.uint8
 
     # Zero-dimension ROI branch when thresholded mask has 0 height/width
-    monkeypatch.setattr(cv2, "threshold", lambda *args, **kwargs: (0, np.zeros((0, 0), dtype=np.uint8)))
+    monkeypatch.setattr(
+        cv2, "threshold", lambda *args, **kwargs: (0, np.zeros((0, 0), dtype=np.uint8))
+    )
     res_zero_roi = preprocess_signature(img)
     assert res_zero_roi.shape == (150, 300)
     assert np.all(res_zero_roi == 255)

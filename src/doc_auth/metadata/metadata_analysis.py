@@ -56,7 +56,9 @@ class MetadataAnalyzer:
                 hasher.update(chunk)
         return hasher.hexdigest()
 
-    def _extract_embedded_metadata(self, file_path: Path, ext: str) -> tuple[dict[str, Any], list[str]]:
+    def _extract_embedded_metadata(
+        self, file_path: Path, ext: str
+    ) -> tuple[dict[str, Any], list[str]]:
         meta: dict[str, Any] = {}
         parse_errors: list[str] = []
 
@@ -137,11 +139,13 @@ class MetadataAnalyzer:
             suspicious = True
             msg = "Modifikasiya vaxt? yarad?lma vaxt?ndan ?vv?ldir."
             reasons.append(msg)
-            suspicious_signals.append({
-                "field": "modified_at_utc",
-                "value": modified_at,
-                "reason": msg,
-            })
+            suspicious_signals.append(
+                {
+                    "field": "modified_at_utc",
+                    "value": modified_at,
+                    "reason": msg,
+                }
+            )
 
         for err in parse_errors:
             suspicious = True
@@ -167,11 +171,13 @@ class MetadataAnalyzer:
                     suspicious = True
                     msg = f"Metadata daxilind? redaktor/generator izi a?karland? ({marker})."
                     reasons.append(msg)
-                    suspicious_signals.append({
-                        "field": field_name,
-                        "value": field_val,
-                        "reason": msg,
-                    })
+                    suspicious_signals.append(
+                        {
+                            "field": field_name,
+                            "value": field_val,
+                            "reason": msg,
+                        }
+                    )
                     break
 
         metadata_present = bool(embedded)

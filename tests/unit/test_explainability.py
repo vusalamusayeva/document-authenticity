@@ -1,4 +1,4 @@
-﻿from doc_auth.explainability.explain import Explainer
+from doc_auth.explainability.explain import Explainer
 
 
 def test_explainer_signals_factors_and_summary_branches() -> None:

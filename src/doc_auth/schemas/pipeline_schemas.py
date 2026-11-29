@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -6,15 +6,15 @@ from pydantic import BaseModel, Field
 class ArtifactCheckResult(BaseModel):
     module: str
     status: str
-    score: Optional[float] = None
-    is_suspicious: Optional[bool] = None
-    details: Dict[str, Any] = Field(default_factory=dict)
+    score: float | None = None
+    is_suspicious: bool | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
 
 
 class DocumentAuthSummary(BaseModel):
-    request_id: Optional[str] = None
+    request_id: str | None = None
     status: str = "completed"
-    overall_risk_score: Optional[float] = None
+    overall_risk_score: float | None = None
     decision: str = "inconclusive"
-    checks: List[ArtifactCheckResult] = Field(default_factory=list)
-    metadata: Dict[str, Any] = Field(default_factory=dict)
+    checks: list[ArtifactCheckResult] = Field(default_factory=list)
+    metadata: dict[str, Any] = Field(default_factory=dict)

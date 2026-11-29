@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import time
 
 import cv2
 import numpy as np
@@ -62,7 +62,14 @@ def test_acceptance_document_classification_and_service(tmp_path: Path) -> None:
 
     svc = AnalysisService()
     out = svc.analyze(img_path)
-    assert out["status"] in {"success", "completed", "approved", "review", "rejected", "inconclusive"}
+    assert out["status"] in {
+        "success",
+        "completed",
+        "approved",
+        "review",
+        "rejected",
+        "inconclusive",
+    }
     assert isinstance(out["classification"], dict)
 
 
@@ -102,7 +109,9 @@ def test_acceptance_parallel_upload_api(tmp_path: Path) -> None:
         assert cv2.imwrite(str(p), _make_doc_image(320, 200))
         img_paths.append(p)
 
-    fields = getattr(DocumentAnalysisRequest, "model_fields", {}) or getattr(DocumentAnalysisRequest, "__fields__", {})
+    fields = getattr(DocumentAnalysisRequest, "model_fields", {}) or getattr(
+        DocumentAnalysisRequest, "__fields__", {}
+    )
 
     def _build_payload(path: Path) -> dict:
         payload: dict = {}

@@ -1,4 +1,5 @@
-﻿from typing import Any, Dict
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -7,7 +8,7 @@ from doc_auth.utils.base_model import BaseDocModel
 
 
 class _DummyDetector(BaseDeepfakeDetector):
-    def analyze_frame(self, frame: np.ndarray) -> Dict[str, Any]:
+    def analyze_frame(self, frame: np.ndarray) -> dict[str, Any]:
         return super().analyze_frame(frame)
 
 

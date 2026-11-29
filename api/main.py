@@ -10,7 +10,9 @@ from doc_auth.api import create_document_router
 from doc_auth.deepfake.api import attach_deepfake_router
 
 
-def check_readiness_state(service_obj: Any, required_langs: tuple[str, ...] = ("eng", "aze")) -> tuple[bool, dict[str, Any]]:
+def check_readiness_state(
+    service_obj: Any, required_langs: tuple[str, ...] = ("eng", "aze")
+) -> tuple[bool, dict[str, Any]]:
     model_ok = service_obj is not None
     if model_ok and hasattr(service_obj, "is_ready") and callable(service_obj.is_ready):
         try:
@@ -24,16 +26,17 @@ def check_readiness_state(service_obj: Any, required_langs: tuple[str, ...] = ("
     if tess_bin:
         ocr_engine = "tesseract"
         try:
-            proc = _sp.run([tess_bin, "--list-langs"], check=False, capture_output=True, text=True, timeout=5)
+            proc = _sp.run(
+                [tess_bin, "--list-langs"], check=False, capture_output=True, text=True, timeout=5
+            )
             if proc.returncode == 0:
-                installed_langs = [
-                    ln.strip() for ln in proc.stdout.splitlines()[1:] if ln.strip()
-                ]
+                installed_langs = [ln.strip() for ln in proc.stdout.splitlines()[1:] if ln.strip()]
         except (OSError, _sp.SubprocessError, ValueError, RuntimeError):
             installed_langs = []
     else:
         try:
             import easyocr  # type: ignore  # noqa: F401
+
             ocr_engine = "easyocr"
             installed_langs = ["eng", "aze"]
         except (ImportError, OSError, RuntimeError, ValueError, TypeError):

@@ -60,32 +60,36 @@ class SignatureStampDetector:
                         circularity = 4.0 * np.pi * (area / (perimeter * perimeter))
                         if circularity > self.threshold:
                             conf = float(min(1.0, max(0.0, circularity)))
-                            stamps.append({
-                                "bbox": BoundingBox(
-                                    x1=x1,
-                                    y1=y1,
-                                    x2=x2,
-                                    y2=y2,
-                                    confidence=conf,
-                                    label="stamp",
-                                ),
-                                "element_type": "stamp",
-                                "confidence": conf,
-                            })
+                            stamps.append(
+                                {
+                                    "bbox": BoundingBox(
+                                        x1=x1,
+                                        y1=y1,
+                                        x2=x2,
+                                        y2=y2,
+                                        confidence=conf,
+                                        label="stamp",
+                                    ),
+                                    "element_type": "stamp",
+                                    "confidence": conf,
+                                }
+                            )
 
                 elif (aspect_ratio > 1.2 or aspect_ratio < 0.8) and area > 800:
-                    signatures.append({
-                        "bbox": BoundingBox(
-                            x1=x1,
-                            y1=y1,
-                            x2=x2,
-                            y2=y2,
-                            confidence=0.75,
-                            label="signature",
-                        ),
-                        "element_type": "signature",
-                        "confidence": 0.75,
-                    })
+                    signatures.append(
+                        {
+                            "bbox": BoundingBox(
+                                x1=x1,
+                                y1=y1,
+                                x2=x2,
+                                y2=y2,
+                                confidence=0.75,
+                                label="signature",
+                            ),
+                            "element_type": "signature",
+                            "confidence": 0.75,
+                        }
+                    )
 
             return {"stamps": stamps, "signatures": signatures}
 

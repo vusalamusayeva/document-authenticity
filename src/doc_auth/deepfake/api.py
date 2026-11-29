@@ -59,9 +59,7 @@ def _resolve_model_config(
         resolved_sha = DEFAULT_DEEPFAKE_SHA256
 
     raw_threshold = (
-        threshold
-        if threshold is not None
-        else float(os.getenv("DEEPFAKE_THRESHOLD", "0.5"))
+        threshold if threshold is not None else float(os.getenv("DEEPFAKE_THRESHOLD", "0.5"))
     )
     return resolved_path, resolved_sha, float(raw_threshold)
 
@@ -120,7 +118,15 @@ def create_deepfake_router(
             state["model_info"] = model_info
             state["ready"] = True
             state["error"] = None
-        except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError, ImportError) as exc:
+        except (
+            OSError,
+            RuntimeError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            ImportError,
+        ) as exc:
             state["ready"] = False
             state["error"] = str(exc)
             state["model_info"] = None

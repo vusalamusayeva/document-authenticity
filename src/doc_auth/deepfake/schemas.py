@@ -1,37 +1,37 @@
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
 
 class FacePredictionSchema(BaseModel):
     face_index: int = 0
-    bbox: List[int] = Field(default_factory=list)
+    bbox: list[int] = Field(default_factory=list)
     score: float
     is_deepfake: bool = False
-    frame_index: Optional[int] = None
-    timestamp: Optional[float] = None
+    frame_index: int | None = None
+    timestamp: float | None = None
 
 
 class AudioAnalysisSchema(BaseModel):
     status: str = "unknown"
-    has_audio: Optional[bool] = None
-    audio_duration: Optional[float] = None
-    video_duration: Optional[float] = None
-    duration_diff: Optional[float] = None
-    rms_energy: Optional[float] = None
-    lip_sync_score: Optional[float] = None
-    is_suspicious: Optional[bool] = None
+    has_audio: bool | None = None
+    audio_duration: float | None = None
+    video_duration: float | None = None
+    duration_diff: float | None = None
+    rms_energy: float | None = None
+    lip_sync_score: float | None = None
+    is_suspicious: bool | None = None
 
 
 class DeepfakeAnalysisResponse(BaseModel):
     status: str
-    is_deepfake: Optional[bool] = None
-    risk_score: Optional[float] = None
-    max_visual_score: Optional[float] = None
-    error_type: Optional[str] = None
-    error: Optional[str] = None
-    module_statuses: Dict[str, str] = Field(default_factory=dict)
-    audio: Optional[Dict[str, Any]] = None
+    is_deepfake: bool | None = None
+    risk_score: float | None = None
+    max_visual_score: float | None = None
+    error_type: str | None = None
+    error: str | None = None
+    module_statuses: dict[str, str] = Field(default_factory=dict)
+    audio: dict[str, Any] | None = None
     frames_analyzed: int = 0
     faces_detected: int = 0
-    face_predictions: List[Dict[str, Any]] = Field(default_factory=list)
+    face_predictions: list[dict[str, Any]] = Field(default_factory=list)

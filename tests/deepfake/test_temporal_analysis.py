@@ -1,13 +1,19 @@
-import numpy as np
-
 from doc_auth.deepfake.temporal_analysis import TemporalAnalyzer, assign_face_tracks
 
 
 def test_same_face_track_temporal_consistency() -> None:
     frame_items = [
         {"frame_index": 0, "timestamp": 0.0, "faces": [{"bbox": [50, 50, 150, 150], "score": 0.2}]},
-        {"frame_index": 1, "timestamp": 0.5, "faces": [{"bbox": [54, 52, 154, 152], "score": 0.25}]},
-        {"frame_index": 2, "timestamp": 1.0, "faces": [{"bbox": [58, 54, 158, 154], "score": 0.22}]},
+        {
+            "frame_index": 1,
+            "timestamp": 0.5,
+            "faces": [{"bbox": [54, 52, 154, 152], "score": 0.25}],
+        },
+        {
+            "frame_index": 2,
+            "timestamp": 1.0,
+            "faces": [{"bbox": [58, 54, 158, 154], "score": 0.22}],
+        },
     ]
     tracked = assign_face_tracks(frame_items, iou_threshold=0.3, max_time_gap=1.0)
     analyzer = TemporalAnalyzer(max_time_gap=1.0)
@@ -39,7 +45,9 @@ def test_multiple_faces_same_frame_and_scene_cut() -> None:
     assert res["tracks_analyzed"] >= 2
     assert res["scene_cuts_ignored"] >= 1
     assert isinstance(res["temporal_score"], float)
-from doc_auth.deepfake.temporal_analysis import TemporalAnalyzer, compute_iou
+
+
+from doc_auth.deepfake.temporal_analysis import compute_iou
 
 
 def test_compute_iou_short_box_and_zero_union() -> None:
@@ -69,7 +77,10 @@ def test_temporal_analyzer_no_data_time_gap_and_high_jumps() -> None:
     assert res["status"] == "success"
     assert res["high_jumps"] == 1
     assert res["scene_cuts_ignored"] == 1
+
+
 import pytest
+
 from doc_auth.deepfake import temporal_analysis as ta_mod
 
 

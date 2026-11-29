@@ -1,11 +1,12 @@
-from typing import Any, Dict, List, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 
 def aggregate_frame_scores(
     scores: Sequence[float],
     method: str = "mean",
     top_k: int = 3,
-) -> Optional[float]:
+) -> float | None:
     valid = [float(s) for s in scores if isinstance(s, (int, float)) and not isinstance(s, bool)]
     if not valid:
         return None
@@ -23,10 +24,10 @@ def aggregate_frame_scores(
 
 
 def aggregate_face_predictions(
-    predictions: List[Dict[str, Any]],
+    predictions: list[dict[str, Any]],
     method: str = "max",
     top_k: int = 3,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     if not predictions:
         return {
             "status": "no_data",
@@ -48,11 +49,11 @@ def aggregate_face_predictions(
 
 
 def aggregate_visual_predictions(
-    predictions: List[Dict[str, Any]],
+    predictions: list[dict[str, Any]],
     method: str = "top_k",
     top_k: int = 3,
-    frames_count: Optional[int] = None,
-) -> Dict[str, Any]:
+    frames_count: int | None = None,
+) -> dict[str, Any]:
     items = predictions or []
     base = aggregate_face_predictions(predictions=items, method=method, top_k=top_k)
     scores = [

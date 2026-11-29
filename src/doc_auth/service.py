@@ -61,13 +61,18 @@ class AnalysisService:
     ) -> None:
         self.loader = loader if loader is not None else DatasetLoader()
         self.detector = detector if detector is not None else DocumentDetector()
-        self.metadata_analyzer = metadata_analyzer if metadata_analyzer is not None else MetadataAnalyzer()
+        self.metadata_analyzer = (
+            metadata_analyzer if metadata_analyzer is not None else MetadataAnalyzer()
+        )
         self.ocr_checker = ocr_checker if ocr_checker is not None else OCRChecker()
         if classifier is not None:
             self.classifier = classifier
         else:
             import os
-            model_path = Path(os.getenv("DOC_AUTH_CLASSIFIER_PATH", "models/document_classifier.pkl"))
+
+            model_path = Path(
+                os.getenv("DOC_AUTH_CLASSIFIER_PATH", "models/document_classifier.pkl")
+            )
             if model_path.exists() and model_path.is_file() and hasattr(DocumentClassifier, "load"):
                 try:
                     self.classifier = DocumentClassifier.load(str(model_path))
@@ -75,12 +80,16 @@ class AnalysisService:
                     self.classifier = DocumentClassifier()
             else:
                 self.classifier = DocumentClassifier()
-        self.tampering_detector = tampering_detector if tampering_detector is not None else TamperingDetector()
+        self.tampering_detector = (
+            tampering_detector if tampering_detector is not None else TamperingDetector()
+        )
         self.decision_model = decision_model if decision_model is not None else DecisionModel()
         self.explainer = explainer if explainer is not None else _default_explainer()
 
     @staticmethod
-    def _invoke_module(component: Any, method_candidates: tuple[str, ...], payload: Any) -> dict[str, Any]:
+    def _invoke_module(
+        component: Any, method_candidates: tuple[str, ...], payload: Any
+    ) -> dict[str, Any]:
         for name in method_candidates:
             fn: Callable[..., Any] | None = getattr(component, name, None)
             if callable(fn):
@@ -151,11 +160,17 @@ class AnalysisService:
             raise FileNotFoundError(f"Sənəd faylı tapılmadı: {path}")
 
         ingested = self._invoke_module(self.loader, ("load", "load_document", "analyze"), path)
-        detected = self._invoke_module(self.detector, ("detect", "detect_document", "analyze"), ingested)
-        metadata = self._invoke_module(self.metadata_analyzer, ("analyze", "extract", "inspect"), path)
+        detected = self._invoke_module(
+            self.detector, ("detect", "detect_document", "analyze"), ingested
+        )
+        metadata = self._invoke_module(
+            self.metadata_analyzer, ("analyze", "extract", "inspect"), path
+        )
         ocr = self._invoke_module(self.ocr_checker, ("check", "run", "analyze"), detected)
         classification = self._run_classifier(detected, ocr, ingested=ingested, document_path=path)
-        forensics = self._invoke_module(self.tampering_detector, ("detect", "analyze", "run"), detected)
+        forensics = self._invoke_module(
+            self.tampering_detector, ("detect", "analyze", "run"), detected
+        )
 
         fusion_input = {
             "ingestion": ingested,
@@ -165,30 +180,41 @@ class AnalysisService:
             "classification": classification,
             "forensics": forensics,
         }
-        decision = self._invoke_module(self.decision_model, ("decide", "predict", "fuse", "analyze"), fusion_input)
+        decision = self._invoke_module(
+            self.decision_model, ("decide", "predict", "fuse", "analyze"), fusion_input
+        )
         explanation = self._invoke_module(
             self.explainer,
             ("explain", "generate", "analyze"),
             {"decision": decision, "signals": fusion_input},
         )
 
-        return _sanitize_for_json({
-            "status": decision.get("status", "success"),
-            "document_path": str(path),
-            "ingestion": ingested,
-            "detection": detected,
-            "metadata": metadata,
-            "ocr": ocr,
-            "classification": classification,
-            "forensics": forensics,
-            "decision": decision,
-            "explanation": explanation,
-        })
+        return _sanitize_for_json(
+            {
+                "status": decision.get("status", "success"),
+                "document_path": str(path),
+                "ingestion": ingested,
+                "detection": detected,
+                "metadata": metadata,
+                "ocr": ocr,
+                "classification": classification,
+                "forensics": forensics,
+                "decision": decision,
+                "explanation": explanation,
+            }
+        )
 
     def analyze_summary(self, document_path: str | Path) -> DocumentAuthSummary:
         raw = self.analyze(document_path)
         checks: list[ArtifactCheckResult] = []
-        for mod_name in ("ingestion", "detection", "metadata", "ocr", "classification", "forensics"):
+        for mod_name in (
+            "ingestion",
+            "detection",
+            "metadata",
+            "ocr",
+            "classification",
+            "forensics",
+        ):
             raw_mod = raw.get(mod_name)
             mod_res: dict[str, Any] = raw_mod if isinstance(raw_mod, dict) else {}
             sanitized_details = _sanitize_for_json(mod_res)
@@ -196,9 +222,15 @@ class AnalysisService:
                 ArtifactCheckResult(
                     module=mod_name,
                     status=str(mod_res.get("status", "unknown")),
-                    score=float(mod_res["score"]) if isinstance(mod_res.get("score"), (int, float, np.number)) else None,
-                    is_suspicious=mod_res.get("is_suspicious") if isinstance(mod_res.get("is_suspicious"), (bool, np.bool_)) else None,
-                    details=sanitized_details if isinstance(sanitized_details, dict) else {"value": sanitized_details},
+                    score=float(mod_res["score"])
+                    if isinstance(mod_res.get("score"), (int, float, np.number))
+                    else None,
+                    is_suspicious=mod_res.get("is_suspicious")
+                    if isinstance(mod_res.get("is_suspicious"), (bool, np.bool_))
+                    else None,
+                    details=sanitized_details
+                    if isinstance(sanitized_details, dict)
+                    else {"value": sanitized_details},
                 )
             )
         raw_decision = raw.get("decision")
@@ -207,7 +239,9 @@ class AnalysisService:
         return DocumentAuthSummary(
             request_id=Path(document_path).name,
             status=str(raw.get("status", "completed")),
-            overall_risk_score=float(risk_val) if isinstance(risk_val, (int, float, np.number)) else None,
+            overall_risk_score=float(risk_val)
+            if isinstance(risk_val, (int, float, np.number))
+            else None,
             decision=str(decision.get("decision", "inconclusive")),
             checks=checks,
             metadata={"document_path": str(document_path)},

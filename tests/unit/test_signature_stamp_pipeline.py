@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
@@ -45,13 +46,14 @@ def test_analyze_signature_stamp_workflow(tmp_path: Path) -> None:
     )
 
     assert result is not None
+
+
 from pathlib import Path
 from typing import Any
+
 import numpy as np
-import pytest
 
 from doc_auth.signature_stamp import pipeline as ss_pipe
-from doc_auth.signature_stamp.pipeline import _extract_risk_value, _sanitize_file_id, analyze_signature_stamp
 
 
 class _DummyBox:
