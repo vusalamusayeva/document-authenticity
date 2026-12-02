@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import json
 import os
@@ -23,6 +23,8 @@ def _utc_now() -> str:
 class JobRecord:
     job_id: str
     status: str = "queued"
+    owner_id: str = "anonymous"
+    idempotency_key: str | None = None
     created_at: str = field(default_factory=_utc_now)
     started_at: str | None = None
     finished_at: str | None = None
@@ -38,6 +40,8 @@ class JobRecord:
         return {
             "job_id": self.job_id,
             "status": self.status,
+            "owner_id": self.owner_id,
+            "idempotency_key": self.idempotency_key,
             "created_at": self.created_at,
             "started_at": self.started_at,
             "finished_at": self.finished_at,
@@ -55,6 +59,8 @@ class JobRecord:
         return cls(
             job_id=str(data["job_id"]),
             status=str(data.get("status", "queued")),
+            owner_id=str(data.get("owner_id") or "anonymous"),
+            idempotency_key=data.get("idempotency_key"),
             created_at=str(data.get("created_at") or _utc_now()),
             started_at=data.get("started_at"),
             finished_at=data.get("finished_at"),
@@ -78,6 +84,7 @@ class JobQueue:
         self._queue: Queue[tuple[str, Callable[[], Any]]] = Queue(maxsize=maxsize)
         self._jobs: dict[str, JobRecord] = {}
         self._handlers: dict[str, Callable[[], Any]] = {}
+        self._idempotency_index: dict[str, str] = {}
         self._lock = threading.Lock()
         self.store_path = Path(store_path) if store_path is not None else None
         if self.store_path is not None:
@@ -108,14 +115,17 @@ class JobQueue:
                     rec.status = "queued"
                 else:
                     rec.status = "failed"
-                    rec.error = rec.error or "Worker dayanmas? s?b?bind?n i? yar?m??q qald?."
+                    rec.error = rec.error or "Worker dayanması səbəbindən iş yarımçıq qaldı."
                     rec.error_type = rec.error_type or "WorkerInterruptedError"
                     rec.finished_at = _utc_now()
-            self._jobs[str(jid)] = rec
+            jid_str = str(jid)
+            self._jobs[jid_str] = rec
+            if rec.idempotency_key:
+                self._idempotency_index[str(rec.idempotency_key)] = jid_str
             if rec.status == "queued":
-                handler = self._handlers.get(str(jid))
+                handler = self._handlers.get(jid_str)
                 if handler is not None:
-                    self._queue.put((str(jid), handler))
+                    self._queue.put((jid_str, handler))
         self._persist_locked()
 
     def register_handler(self, job_id: str, fn: Callable[[], Any]) -> None:
@@ -125,6 +135,10 @@ class JobQueue:
             if rec is not None and rec.status == "queued":
                 self._queue.put((job_id, fn))
 
+    def get_job_id_by_idempotency_key(self, idempotency_key: str) -> str | None:
+        with self._lock:
+            return self._idempotency_index.get(idempotency_key)
+
     def submit(
         self,
         fn: Callable[[], Any],
@@ -133,25 +147,38 @@ class JobQueue:
         timeout_sec: float | None = None,
         payload: dict[str, Any] | None = None,
         idempotent: bool = True,
+        owner_id: str = "anonymous",
+        idempotency_key: str | None = None,
     ) -> str:
         if not callable(fn):
-            raise TypeError("fn ?a??r?la bil?n funksiya olmal?d?r.")
-        jid = job_id or str(uuid.uuid4())
+            raise TypeError("fn çağırıla bilən funksiya olmalıdır.")
         with self._lock:
+            if idempotency_key and idempotency_key in self._idempotency_index:
+                existing_jid = self._idempotency_index[idempotency_key]
+                if existing_jid in self._jobs:
+                    self._handlers[existing_jid] = fn
+                    return existing_jid
+
+            jid = job_id or str(uuid.uuid4())
             if jid in self._jobs:
                 if idempotent:
                     self._handlers[jid] = fn
                     return jid
-                raise ValueError(f"Job ID art?q m?vcuddur: {jid}")
+                raise ValueError(f"Job ID artıq mövcuddur: {jid}")
+
             record = JobRecord(
                 job_id=jid,
                 status="queued",
+                owner_id=owner_id or "anonymous",
+                idempotency_key=idempotency_key,
                 max_retries=max(0, int(max_retries)),
                 timeout_sec=timeout_sec,
                 payload=payload,
             )
             self._jobs[jid] = record
             self._handlers[jid] = fn
+            if idempotency_key:
+                self._idempotency_index[idempotency_key] = jid
             self._persist_locked()
         self._queue.put((jid, fn))
         return jid
@@ -160,10 +187,24 @@ class JobQueue:
         try:
             jid, fn = self._queue.get(timeout=timeout)
             with self._lock:
+                rec = self._jobs.get(jid)
+                if rec is None or rec.status != "queued":
+                    return None
                 handler = self._handlers.get(jid, fn)
             return jid, handler
         except Empty:
             return None
+
+    def try_claim_running(self, job_id: str) -> bool:
+        with self._lock:
+            rec = self._jobs.get(job_id)
+            if rec is None or rec.status != "queued":
+                return False
+            rec.status = "running"
+            rec.attempts += 1
+            rec.started_at = _utc_now()
+            self._persist_locked()
+            return True
 
     def mark_running(self, job_id: str) -> None:
         with self._lock:
@@ -223,7 +264,7 @@ class JobQueue:
 class BackgroundWorker:
     def __init__(self, job_queue: JobQueue, num_workers: int = 1) -> None:
         if num_workers <= 0:
-            raise ValueError("num_workers m?sb?t tam ?d?d olmal?d?r.")
+            raise ValueError("num_workers müsbət tam ədəd olmalıdır.")
         self.job_queue = job_queue
         self.num_workers = int(num_workers)
         self._stop_event = threading.Event()
@@ -256,19 +297,21 @@ class BackgroundWorker:
             if item is None:
                 continue
             job_id, fn = item
-            self.job_queue.mark_running(job_id)
-            rec = self.job_queue.get_status(job_id) or {}
-            timeout_sec = rec.get("timeout_sec")
             try:
-                res = self._run_with_timeout(fn, timeout_sec=timeout_sec)
-                self.job_queue.mark_completed(job_id, res)
-            except FutureTimeoutError:
-                timeout_exc = TimeoutError(f"Job {timeout_sec}s limitini a?d?.")
-                if not self.job_queue.requeue_for_retry(job_id, timeout_exc):
-                    self.job_queue.mark_failed(job_id, timeout_exc)
-            except Exception as exc:  # noqa: BLE001
-                if not self.job_queue.requeue_for_retry(job_id, exc):
-                    self.job_queue.mark_failed(job_id, exc)
+                if not self.job_queue.try_claim_running(job_id):
+                    continue
+                rec = self.job_queue.get_status(job_id) or {}
+                timeout_sec = rec.get("timeout_sec")
+                try:
+                    res = self._run_with_timeout(fn, timeout_sec=timeout_sec)
+                    self.job_queue.mark_completed(job_id, res)
+                except FutureTimeoutError:
+                    timeout_exc = TimeoutError(f"Job {timeout_sec}s limitini aşdı.")
+                    if not self.job_queue.requeue_for_retry(job_id, timeout_exc):
+                        self.job_queue.mark_failed(job_id, timeout_exc)
+                except Exception as exc:  # noqa: BLE001
+                    if not self.job_queue.requeue_for_retry(job_id, exc):
+                        self.job_queue.mark_failed(job_id, exc)
             finally:
                 self.job_queue._queue.task_done()
 

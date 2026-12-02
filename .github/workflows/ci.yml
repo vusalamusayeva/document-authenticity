@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -41,3 +41,10 @@ jobs:
       - name: Run benchmark smoke check
         run: |
           python scripts/benchmark_deepfake.py --frames 10 --width 160 --height 120
+
+      - name: Build Docker image, verify OpenCV version, and test analysis request
+        run: |
+          docker build -t doc-auth:ci .
+          docker run -d --name doc-auth-ci -p 8000:8000 doc-auth:ci
+          trap 'docker rm -f doc-auth-ci || true' EXIT
+          python -c "import time, urllib.request, json, io; from PIL import Image; time.sleep(2); urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5); buf = io.BytesIO(); Image.new('RGB', (200, 100), 'white').save(buf, format='PNG'); boundary = '----DocAuthBoundary'; body = (f'--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"sample.png\"\r\nContent-Type: image/png\r\n\r\n'.encode() + buf.getvalue() + f'\r\n--{boundary}--\r\n'.encode()); req = urllib.request.Request('http://127.0.0.1:8000/v1/analyze', data=body, headers={'Content-Type': f'multipart/form-data; boundary={boundary}'}, method='POST'); resp = urllib.request.urlopen(req, timeout=15); assert resp.status == 200, resp.status; data = json.loads(resp.read().decode()); assert isinstance(data, dict) and len(data) > 0; print('DOCKER_ANALYZE_OK', data.get('decision') or data.get('status'))"

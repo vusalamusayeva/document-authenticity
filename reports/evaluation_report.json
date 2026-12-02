@@ -1,0 +1,107 @@
+{
+  "real_files_found": 0,
+  "item_6_dataset_summary": [
+    {
+      "source": "midv2020",
+      "license": "academic-use-only",
+      "enabled": true,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Mock sənədlər, forged versiyalar yoxdur — sintetik generasiya tələb olunur"
+    },
+    {
+      "source": "sidtd",
+      "license": "check-before-use",
+      "enabled": true,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Real nümunələr əlavə edilməyib"
+    },
+    {
+      "source": "fakeidet2_db",
+      "license": "request-required",
+      "enabled": true,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Real nümunələr əlavə edilməyib"
+    },
+    {
+      "source": "cmid",
+      "license": "check-before-use",
+      "enabled": true,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Real nümunələr əlavə edilməyib"
+    },
+    {
+      "source": "doc_tamper",
+      "license": "check-before-use",
+      "enabled": true,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Real nümunələr əlavə edilməyib"
+    },
+    {
+      "source": "casia_v2",
+      "license": "check-before-use",
+      "enabled": true,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Real nümunələr əlavə edilməyib"
+    },
+    {
+      "source": "cedar_signatures",
+      "license": "check-before-use",
+      "enabled": true,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Real nümunələr əlavə edilməyib"
+    },
+    {
+      "source": "production_data",
+      "license": "unknown",
+      "enabled": false,
+      "total_files": 0,
+      "videos": 0,
+      "note": "Yalnız razılıq alınmış, anonimləşdirilmiş data. Hüquq komandası ilə əlaqə tələb olunur."
+    }
+  ],
+  "item_6_leak_free_split": {
+    "train": [],
+    "val": [],
+    "test": []
+  },
+  "item_7_classifier": {
+    "status": "pending_real_labeled_classes_and_unknown",
+    "reason": "Real sənəd sinifləri və unknown nümunələr data/raw daxilində yoxdur."
+  },
+  "item_8_deepfake": {
+    "status": "pending_real_videos",
+    "thresholds": {
+      "manipulated_prob": 0.65,
+      "min_face_frames": 3
+    },
+    "reason": "Orijinal, manipulyasiya edilmiş və üz görünməyən real videolar yoxdur."
+  },
+  "item_9_signature_stamp_tampering": {
+    "status": "pending_annotated_docs_and_reference_signatures",
+    "reason": "İşarələnmiş sənədlər və imza etalonları yoxdur."
+  },
+  "item_4_container_ocr": {
+    "status": "pending_az_scan_en_pdf_and_multipage_in_container",
+    "sample_cer_check": 0.0,
+    "reason": "Konteyner daxilində AZ skan, EN PDF və çoxsəhifəli sənəd üzərində ölçmə icra olunmalıdır."
+  },
+  "item_12_staging": {
+    "requests": 20,
+    "concurrency": 4,
+    "errors": 0,
+    "error_rate_pct": 0.0,
+    "avg_latency_ms": 2.08,
+    "p95_latency_ms": 3.63,
+    "peak_memory_mb": 0.42,
+    "queue_wait_ms": 0.0,
+    "rollback_available": true,
+    "versions_found": []
+  }
+}

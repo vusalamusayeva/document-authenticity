@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess as _sp
 import sys
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from doc_auth.service import AnalysisService
+from doc_auth.utils.job_queue import BackgroundWorker, JobQueue
 
 subprocess = _sp
 
@@ -233,8 +235,10 @@ def create_app(
     limit_bytes = max_upload_bytes if max_upload_bytes is not None else MAX_UPLOAD_BYTES
     app = FastAPI(title="Document Authentication API", version="1.0.0")
     document_store: dict[str, dict[str, Any]] = {}
-    jobs_store: dict[str, dict[str, Any]] = {}
-    idempotency_map: dict[str, str] = {}
+    job_store_env = os.getenv("DOC_AUTH_JOB_STORE_PATH")
+    job_queue = JobQueue(store_path=job_store_env)
+    worker = BackgroundWorker(job_queue=job_queue, num_workers=1)
+    worker.start()
 
     def _register_document(file_path: Path, owner_id: str) -> str:
         doc_id = str(uuid.uuid4())
@@ -445,37 +449,60 @@ def create_app(
         idempotency_key: str | None = None,
         x_user_id: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        if idempotency_key and idempotency_key in idempotency_map:
-            existing_id = idempotency_map[idempotency_key]
-            if existing_id in jobs_store:
-                replay = dict(jobs_store[existing_id])
-                replay["idempotent_replay"] = True
-                return replay
+        user_id = _resolve_user_id(x_user_id)
+        if idempotency_key:
+            existing_id = job_queue.get_job_id_by_idempotency_key(idempotency_key)
+            if existing_id:
+                existing = job_queue.get_status(existing_id)
+                if existing is not None:
+                    replay = dict(existing)
+                    replay["idempotent_replay"] = True
+                    return replay
 
         saved_path = await _save_upload(file, "job")
-        user_id = _resolve_user_id(x_user_id)
-        try:
-            result = _run_service_analysis(service, saved_path)
-            job_id = str(uuid.uuid4())
-            record = {
-                "job_id": job_id,
-                "status": "completed",
-                "owner_id": user_id,
-                "result": result,
-            }
-            jobs_store[job_id] = record
-            if idempotency_key:
-                idempotency_map[idempotency_key] = job_id
-            return record
-        finally:
+
+        def _run_job() -> dict[str, Any]:
             try:
-                saved_path.unlink(missing_ok=True)
-            except OSError:
-                pass
+                res = _run_service_analysis(service, saved_path)
+                if isinstance(res, dict):
+                    res.setdefault("owner_id", user_id)
+                return res if isinstance(res, dict) else {"result": res}
+            finally:
+                try:
+                    saved_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+        job_id = job_queue.submit(
+            _run_job,
+            owner_id=user_id,
+            idempotency_key=idempotency_key,
+            payload={"path": str(saved_path)},
+        )
+        deadline = os.getenv("DOC_AUTH_JOB_WAIT_SEC", "5.0")
+        try:
+            wait_limit = float(deadline)
+        except ValueError:
+            wait_limit = 5.0
+        elapsed = 0.0
+        step = 0.05
+        record = job_queue.get_status(job_id) or {"job_id": job_id, "status": "queued", "owner_id": user_id}
+        while elapsed < wait_limit and record.get("status") in {"queued", "running"}:
+            time.sleep(step)
+            elapsed += step
+            latest = job_queue.get_status(job_id)
+            if latest is not None:
+                record = latest
+        if record.get("status") == "failed":
+            raise HTTPException(
+                status_code=500,
+                detail=str(record.get("error") or "Job icrası uğursuz oldu."),
+            )
+        return record
 
     @app.get("/v1/jobs/{job_id}")
     async def get_job_v1(job_id: str) -> dict[str, Any]:
-        record = jobs_store.get(job_id)
+        record = job_queue.get_status(job_id)
         if record is None:
             raise HTTPException(status_code=404, detail="Job tapılmadı.")
         return record
@@ -509,3 +536,5 @@ def create_app(
 def create_document_router(*args, **kwargs):
     sub_app = create_app(*args, **kwargs)
     return sub_app.router
+
+
