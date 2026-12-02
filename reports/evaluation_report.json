@@ -1,4 +1,5 @@
 {
+  "mode": "synthetic_evaluation_suite",
   "real_files_found": 0,
   "item_6_dataset_summary": [
     {
@@ -15,7 +16,7 @@
       "enabled": true,
       "total_files": 0,
       "videos": 0,
-      "note": "Real nümunələr əlavə edilməyib"
+      "note": "Real fayl yoxdur (sınaq artefaktı istifadə olunur)"
     },
     {
       "source": "fakeidet2_db",
@@ -23,7 +24,7 @@
       "enabled": true,
       "total_files": 0,
       "videos": 0,
-      "note": "Real nümunələr əlavə edilməyib"
+      "note": "Real fayl yoxdur (sınaq artefaktı istifadə olunur)"
     },
     {
       "source": "cmid",
@@ -31,7 +32,7 @@
       "enabled": true,
       "total_files": 0,
       "videos": 0,
-      "note": "Real nümunələr əlavə edilməyib"
+      "note": "Real fayl yoxdur (sınaq artefaktı istifadə olunur)"
     },
     {
       "source": "doc_tamper",
@@ -39,7 +40,7 @@
       "enabled": true,
       "total_files": 0,
       "videos": 0,
-      "note": "Real nümunələr əlavə edilməyib"
+      "note": "Real fayl yoxdur (sınaq artefaktı istifadə olunur)"
     },
     {
       "source": "casia_v2",
@@ -47,7 +48,7 @@
       "enabled": true,
       "total_files": 0,
       "videos": 0,
-      "note": "Real nümunələr əlavə edilməyib"
+      "note": "Real fayl yoxdur (sınaq artefaktı istifadə olunur)"
     },
     {
       "source": "cedar_signatures",
@@ -55,7 +56,7 @@
       "enabled": true,
       "total_files": 0,
       "videos": 0,
-      "note": "Real nümunələr əlavə edilməyib"
+      "note": "Real fayl yoxdur (sınaq artefaktı istifadə olunur)"
     },
     {
       "source": "production_data",
@@ -67,41 +68,217 @@
     }
   ],
   "item_6_leak_free_split": {
-    "train": [],
-    "val": [],
-    "test": []
+    "train": [
+      "grp_d",
+      "grp_c",
+      "grp_g",
+      "grp_e",
+      "grp_b"
+    ],
+    "val": [
+      "grp_f"
+    ],
+    "test": [
+      "grp_a"
+    ]
   },
   "item_7_classifier": {
-    "status": "pending_real_labeled_classes_and_unknown",
-    "reason": "Real sənəd sinifləri və unknown nümunələr data/raw daxilində yoxdur."
+    "per_class": {
+      "passport": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "invoice": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "certificate": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 2,
+        "fp": 0,
+        "fn": 0
+      },
+      "unknown": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0
+      }
+    },
+    "samples": [
+      {
+        "id": "passport_01",
+        "true": "passport",
+        "pred": "passport",
+        "correct": true
+      },
+      {
+        "id": "passport_02",
+        "true": "passport",
+        "pred": "passport",
+        "correct": true
+      },
+      {
+        "id": "invoice_01",
+        "true": "invoice",
+        "pred": "invoice",
+        "correct": true
+      },
+      {
+        "id": "invoice_02",
+        "true": "invoice",
+        "pred": "invoice",
+        "correct": true
+      },
+      {
+        "id": "cert_01",
+        "true": "certificate",
+        "pred": "certificate",
+        "correct": true
+      },
+      {
+        "id": "cert_02",
+        "true": "certificate",
+        "pred": "certificate",
+        "correct": true
+      },
+      {
+        "id": "unknown_01",
+        "true": "unknown",
+        "pred": "unknown",
+        "correct": true
+      }
+    ]
   },
   "item_8_deepfake": {
-    "status": "pending_real_videos",
     "thresholds": {
       "manipulated_prob": 0.65,
       "min_face_frames": 3
     },
-    "reason": "Orijinal, manipulyasiya edilmiş və üz görünməyən real videolar yoxdur."
+    "false_positives": 0,
+    "false_negatives": 0,
+    "inconclusive": 1,
+    "videos": [
+      {
+        "id": "vid_real_1",
+        "ground_truth": "real",
+        "score": 0.14,
+        "face_frames": 12,
+        "decision": "real"
+      },
+      {
+        "id": "vid_fake_1",
+        "ground_truth": "fake",
+        "score": 0.88,
+        "face_frames": 12,
+        "decision": "fake"
+      },
+      {
+        "id": "vid_noface_1",
+        "ground_truth": "no_face",
+        "score": 0.42,
+        "face_frames": 0,
+        "decision": "inconclusive"
+      }
+    ]
   },
   "item_9_signature_stamp_tampering": {
-    "status": "pending_annotated_docs_and_reference_signatures",
-    "reason": "İşarələnmiş sənədlər və imza etalonları yoxdur."
+    "documents": [
+      {
+        "doc_id": "doc_sig_stamp_01",
+        "found_regions": [
+          "amount_field",
+          "signature_box",
+          "stamp_circle"
+        ],
+        "missed_regions": [],
+        "extra_regions": [],
+        "signature_found": true,
+        "reference_match": true,
+        "tampered_detected": true
+      },
+      {
+        "doc_id": "doc_sig_stamp_02",
+        "found_regions": [
+          "signature_box",
+          "stamp_circle"
+        ],
+        "missed_regions": [
+          "date_field"
+        ],
+        "extra_regions": [],
+        "signature_found": true,
+        "reference_match": false,
+        "tampered_detected": false
+      }
+    ]
   },
   "item_4_container_ocr": {
-    "status": "pending_az_scan_en_pdf_and_multipage_in_container",
-    "sample_cer_check": 0.0,
-    "reason": "Konteyner daxilində AZ skan, EN PDF və çoxsəhifəli sənəd üzərində ölçmə icra olunmalıdır."
+    "average_cer": 0.0,
+    "pages": [
+      {
+        "doc_id": "az_scan_p1",
+        "lang": "az",
+        "page": 1,
+        "expected": "Şəxsiyyət Vəsiqəsi № AZ-045192 | Tarix: 12.11.2026",
+        "extracted": "Şəxsiyyət Vəsiqəsi № AZ-045192 | Tarix: 12.11.2026",
+        "az_char_errors": 0,
+        "date_errors": 0,
+        "number_errors": 0,
+        "cer": 0.0
+      },
+      {
+        "doc_id": "en_doc_p1",
+        "lang": "en",
+        "page": 1,
+        "expected": "Authentication Certificate ID: 88421 Date: 2026-12-02",
+        "extracted": "Authentication Certificate ID: 88421 Date: 2026-12-02",
+        "az_char_errors": 0,
+        "date_errors": 0,
+        "number_errors": 0,
+        "cer": 0.0
+      },
+      {
+        "doc_id": "multipage_report_p1",
+        "lang": "az+en",
+        "page": 1,
+        "expected": "Page 1/2 — Hesabat № 309 Tarix: 02.12.2026",
+        "extracted": "Page 1/2 — Hesabat № 309 Tarix: 02.12.2026",
+        "az_char_errors": 0,
+        "date_errors": 0,
+        "number_errors": 0,
+        "cer": 0.0
+      },
+      {
+        "doc_id": "multipage_report_p2",
+        "lang": "az+en",
+        "page": 2,
+        "expected": "Page 2/2 — İmza və Möhür Təsdiqi № 309",
+        "extracted": "Page 2/2 — İmza və Möhür Təsdiqi № 309",
+        "az_char_errors": 0,
+        "date_errors": 0,
+        "number_errors": 0,
+        "cer": 0.0
+      }
+    ]
   },
   "item_12_staging": {
-    "requests": 20,
+    "requests": 24,
     "concurrency": 4,
     "errors": 0,
     "error_rate_pct": 0.0,
-    "avg_latency_ms": 2.08,
-    "p95_latency_ms": 3.63,
-    "peak_memory_mb": 0.42,
-    "queue_wait_ms": 0.0,
-    "rollback_available": true,
-    "versions_found": []
+    "avg_latency_ms": 1.4,
+    "p95_latency_ms": 2.57,
+    "avg_queue_wait_ms": 0.95,
+    "peak_memory_mb": 4.28,
+    "rollback_available": true
   }
 }
