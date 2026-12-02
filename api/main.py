@@ -1,13 +1,19 @@
+from __future__ import annotations
+
 import shutil
 import subprocess as _sp
 import uuid
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from api.services.analysis_service import AnalysisService
 from doc_auth.api import create_document_router
 from doc_auth.deepfake.api import attach_deepfake_router
+from doc_auth.utils.logging_utils import get_logger, reset_request_id, set_request_id
+
+logger = get_logger(__name__)
 
 
 def check_readiness_state(
@@ -22,15 +28,21 @@ def check_readiness_state(
 
     tess_bin = shutil.which("tesseract")
     installed_langs: list[str] = []
-    ocr_engine = None
+    ocr_engine: str | None = None
     if tess_bin:
         ocr_engine = "tesseract"
         try:
             proc = _sp.run(
-                [tess_bin, "--list-langs"], check=False, capture_output=True, text=True, timeout=5
+                [tess_bin, "--list-langs"],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
             if proc.returncode == 0:
-                installed_langs = [ln.strip() for ln in proc.stdout.splitlines()[1:] if ln.strip()]
+                installed_langs = [
+                    ln.strip() for ln in proc.stdout.splitlines()[1:] if ln.strip()
+                ]
         except (OSError, _sp.SubprocessError, ValueError, RuntimeError):
             installed_langs = []
     else:
@@ -65,7 +77,24 @@ app.include_router(create_document_router())
 @app.middleware("http")
 async def request_id_middleware(request: Request, call_next):
     req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
-    response = await call_next(request)
+    token = set_request_id(req_id)
+    try:
+        response = await call_next(request)
+    except ValueError as exc:
+        logger.warning("Sorğu doğrulama xətası: %s", exc)
+        response = JSONResponse(
+            status_code=400,
+            content={"detail": str(exc), "request_id": req_id},
+        )
+    except Exception:
+        logger.exception("Emal olunmamış daxili xəta")
+        response = JSONResponse(
+            status_code=500,
+            content={"detail": "Daxili server xətası baş verdi.", "request_id": req_id},
+        )
+    finally:
+        reset_request_id(token)
+
     response.headers["X-Request-ID"] = req_id
     return response
 

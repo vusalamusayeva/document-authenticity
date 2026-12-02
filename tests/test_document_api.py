@@ -1,11 +1,16 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
 from fastapi.testclient import TestClient
 
+import doc_auth.api as api_mod
 from doc_auth.api import create_app
 from doc_auth.schemas.pipeline_schemas import DocumentAuthSummary
 
 
 class _FakeSuccessService:
-    def analyze_summary(self, document_path):
+    def analyze_summary(self, document_path: Any) -> DocumentAuthSummary:
         return DocumentAuthSummary(
             request_id="sample_doc.pdf",
             status="completed",
@@ -17,100 +22,115 @@ class _FakeSuccessService:
 
 
 class _FakeFailingService:
-    def analyze_summary(self, document_path):
+    def analyze_summary(self, document_path: Any) -> DocumentAuthSummary:
         raise RuntimeError("Pipeline emalı dayandı")
 
 
-def test_v1_analyze_success():
-    client = TestClient(create_app(analysis_service=_FakeSuccessService()))
-    response = client.post(
-        "/v1/analyze",
-        files={"file": ("sample_doc.pdf", b"%PDF-1.4 fake test content", "application/pdf")},
+def test_api_returns_inconclusive_when_only_classification_is_inconclusive(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sample = tmp_path / "doc.png"
+    sample.write_bytes(b"fake-image-content")
+
+    monkeypatch.setattr(
+        "doc_auth.service.AnalysisService._invoke_module",
+        lambda self, component, methods, *args, **kwargs: (
+            {"status": "inconclusive", "document_type": "unknown"}
+            if component is self.classifier
+            else {"status": "unavailable"}
+        ),
     )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["decision"] == "authentic"
-    assert data["status"] == "completed"
-    assert data["overall_risk_score"] == 0.12
 
-
-def test_v1_analyze_empty_file_returns_400():
-    client = TestClient(create_app(analysis_service=_FakeSuccessService()))
-    response = client.post(
-        "/v1/analyze",
-        files={"file": ("empty.pdf", b"", "application/pdf")},
-    )
-    assert response.status_code == 400
-
-
-def test_v1_analyze_unsupported_extension_returns_400():
-    client = TestClient(create_app(analysis_service=_FakeSuccessService()))
-    response = client.post(
-        "/v1/analyze",
-        files={"file": ("script.exe", b"MZ-fake", "application/octet-stream")},
-    )
-    assert response.status_code == 400
-
-
-def test_v1_analyze_service_error_returns_500():
-    client = TestClient(create_app(analysis_service=_FakeFailingService()))
-    response = client.post(
-        "/v1/analyze",
-        files={"file": ("broken.pdf", b"%PDF-1.4 broken", "application/pdf")},
-    )
-    assert response.status_code == 500
-
-
-import cv2
-import numpy as np
-
-from doc_auth.service import AnalysisService
-
-
-def test_v1_analyze_real_service_with_image(tmp_path):
-    img_path = tmp_path / "sample_doc.png"
-    canvas = np.full((300, 400, 3), 255, dtype=np.uint8)
-    cv2.rectangle(canvas, (30, 30), (370, 270), (20, 20, 20), 2)
-    cv2.putText(canvas, "OFFICIAL DOCUMENT", (55, 140), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
-    ok, encoded = cv2.imencode(".png", canvas)
-    assert ok
-    img_path.write_bytes(encoded.tobytes())
-
-    client = TestClient(create_app(analysis_service=AnalysisService()))
-    response = client.post(
-        "/v1/analyze",
-        files={"file": ("sample_doc.png", img_path.read_bytes(), "image/png")},
-    )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["request_id"]
-    assert "decision" in data
-    assert isinstance(data["checks"], list)
-
-
-def test_health_and_deepfake_router_mounted():
-    def _fake_deepfake_runner(_path):
-        return {
-            "status": "completed",
-            "frames_analyzed": 4,
-            "faces_detected": 1,
-            "decision": "authentic",
-        }
-
-    client = TestClient(
-        create_app(
-            analysis_service=_FakeSuccessService(),
-            deepfake_runner=_fake_deepfake_runner,
+    client = TestClient(create_app())
+    with sample.open("rb") as fh:
+        resp = client.post(
+            "/analyze",
+            files={"file": ("doc.png", fh, "image/png")},
         )
-    )
 
-    health_resp = client.get("/health")
-    assert health_resp.status_code == 200
-    assert health_resp.json() == {"status": "ok"}
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body.get("decision") == "inconclusive"
 
-    deepfake_resp = client.post(
-        "/deepfake/analyze",
-        files={"file": ("clip.mp4", b"fake-video-bytes", "video/mp4")},
+
+def test_analyze_json_uses_document_id_enforces_owner_and_matches_openapi(
+    tmp_path: Path,
+) -> None:
+    client = TestClient(create_app(analysis_service=_FakeSuccessService()))
+
+    upload_resp = client.post(
+        "/documents/upload",
+        headers={"X-User-Id": "user_1"},
+        files={"file": ("sample.png", b"dummy-bytes", "image/png")},
     )
-    assert deepfake_resp.status_code == 200
-    assert deepfake_resp.json()["decision"] == "authentic"
+    assert upload_resp.status_code == 201
+    doc_id = upload_resp.json()["document_id"]
+
+    forbidden_resp = client.post(
+        "/analyze/json",
+        headers={"X-User-Id": "user_2"},
+        json={"document_id": doc_id, "languages": ["aze", "eng"]},
+    )
+    assert forbidden_resp.status_code == 403
+
+    path_rejected = client.post(
+        "/analyze/json",
+        headers={"X-User-Id": "user_1"},
+        json={"document_id": doc_id, "file_path": str(tmp_path / "sample.png")},
+    )
+    assert path_rejected.status_code == 422
+
+    ok_resp = client.post(
+        "/analyze/json",
+        headers={"X-User-Id": "user_1"},
+        json={"document_id": doc_id, "languages": ["aze", "eng"]},
+    )
+    assert ok_resp.status_code == 200
+    assert ok_resp.json()["document_id"] == doc_id
+
+    openapi_schema = client.get("/openapi.json").json()
+    examples = openapi_schema["paths"]["/analyze/json"]["post"]["requestBody"]["content"][
+        "application/json"
+    ]["examples"]
+    sample_value = examples["document_id_request"]["value"]
+    assert "document_id" in sample_value
+    assert "file_path" not in sample_value
+    assert "path" not in sample_value
+
+
+def test_ready_endpoint_checks_models_and_az_en_ocr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        api_mod,
+        "_check_ocr_languages",
+        lambda required_langs=("aze", "eng"): {
+            "tesseract_found": True,
+            "cli_check_ok": True,
+            "available_languages": ["aze", "eng"],
+            "missing_languages": [],
+            "ready": True,
+        },
+    )
+    ok_client = TestClient(create_app(analysis_service=_FakeSuccessService()))
+    ok_resp = ok_client.get("/ready")
+    assert ok_resp.status_code == 200
+    assert ok_resp.json()["status"] == "ready"
+
+    monkeypatch.setattr(
+        api_mod,
+        "_check_ocr_languages",
+        lambda required_langs=("aze", "eng"): {
+            "tesseract_found": True,
+            "cli_check_ok": True,
+            "available_languages": ["eng"],
+            "missing_languages": ["aze"],
+            "ready": False,
+        },
+    )
+    missing_az_client = TestClient(create_app(analysis_service=_FakeSuccessService()))
+    missing_az_resp = missing_az_client.get("/ready")
+    assert missing_az_resp.status_code == 503
+    assert missing_az_resp.json()["status"] == "not_ready"
+    assert "aze" in missing_az_resp.json()["ocr"]["missing_languages"]

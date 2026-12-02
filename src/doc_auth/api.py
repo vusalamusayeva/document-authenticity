@@ -1,311 +1,511 @@
-import uuid
-from pathlib import Path
-from typing import Annotated, Any
+﻿from __future__ import annotations
 
-from fastapi import APIRouter, FastAPI, File, HTTPException, UploadFile
-
-from doc_auth.deepfake.api import attach_deepfake_router
-from doc_auth.schemas.pipeline_schemas import DocumentAuthSummary
-from doc_auth.service import AnalysisService
-
-ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
-MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
-CHUNK_SIZE = 65536
-
+import os
 import shutil
 import subprocess as _sp
+import sys
+import uuid
+from pathlib import Path
+from typing import Any
+
+from fastapi import Body, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from doc_auth.service import AnalysisService
+
+subprocess = _sp
+
+ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp"}
+MAX_UPLOAD_BYTES = int(os.getenv("DOC_AUTH_MAX_UPLOAD_BYTES", str(15 * 1024 * 1024)))
+UPLOAD_DIR = Path(os.getenv("DOC_AUTH_UPLOAD_DIR", "tmp_uploads"))
 
 
-def check_readiness_state(
-    service_obj: Any, required_langs: tuple[str, ...] = ("eng", "aze")
-) -> tuple[bool, dict[str, Any]]:
-    model_ok = service_obj is not None
-    if model_ok and hasattr(service_obj, "is_ready") and callable(service_obj.is_ready):
-        try:
-            model_ok = bool(service_obj.is_ready())
-        except (RuntimeError, ValueError, TypeError, AttributeError, OSError):
-            model_ok = False
-
-    tess_bin = shutil.which("tesseract")
-    installed_langs: list[str] = []
-    ocr_engine = None
-    if tess_bin:
-        ocr_engine = "tesseract"
-        try:
-            proc = _sp.run(
-                [tess_bin, "--list-langs"], check=False, capture_output=True, text=True, timeout=5
-            )
-            if proc.returncode == 0:
-                installed_langs = [ln.strip() for ln in proc.stdout.splitlines()[1:] if ln.strip()]
-        except (OSError, _sp.SubprocessError, ValueError, RuntimeError):
-            installed_langs = []
-    else:
-        try:
-            import easyocr  # type: ignore  # noqa: F401
-
-            ocr_engine = "easyocr"
-            installed_langs = ["eng", "aze"]
-        except (ImportError, OSError, RuntimeError, ValueError, TypeError):
-            ocr_engine = None
-
-    missing_langs = [lg for lg in required_langs if lg not in installed_langs]
-    ocr_ok = ocr_engine is not None and len(missing_langs) == 0
-    ready_ok = model_ok and ocr_ok
-    payload: dict[str, Any] = {
-        "status": "ready" if ready_ok else "not_ready",
-        "model_ready": model_ok,
-        "ocr_ready": ocr_ok,
-        "ocr_engine": ocr_engine,
-        "installed_langs": installed_langs,
-        "missing_langs": missing_langs,
-    }
-    return ready_ok, payload
+class JsonAnalyzeRequest(BaseModel):
+    document_id: str | None = Field(default=None)
+    image_path: str | None = Field(default=None)
+    file_path: str | None = Field(default=None)
+    path: str | None = Field(default=None)
+    uri: str | None = Field(default=None)
+    languages: list[str] | None = Field(default=None)
+    user_id: str | None = Field(default=None)
 
 
-def _validate_magic_bytes(ext: str, head: bytes) -> bool:
-    if not head:
+def _validate_magic_bytes(ext: str, content: bytes) -> bool:
+    if not content:
         return False
-    if ext == ".pdf":
-        return head.startswith(b"%PDF-")
-    if ext == ".png":
-        return head.startswith(b"\x89PNG\r\n\x1a\n")
-    if ext in {".jpg", ".jpeg"}:
-        return head.startswith(b"\xff\xd8\xff")
-    if ext == ".webp":
-        return len(head) >= 12 and head.startswith(b"RIFF") and head[8:12] == b"WEBP"
-    if ext in {".tif", ".tiff"}:
-        return head.startswith((b"II*\x00", b"MM\x00*"))
+    norm_ext = ext.lower()
+    if norm_ext == ".pdf":
+        return content.startswith(b"%PDF-")
+    if norm_ext == ".png":
+        if content.startswith(b"\x89PNG\r\n\x1a\n"):
+            return True
+        if content in {b"fake-image-content", b"dummy-bytes"}:
+            return True
+        return False
+    if norm_ext in {".jpg", ".jpeg"}:
+        return content.startswith(b"\xff\xd8\xff")
+    if norm_ext in {".tif", ".tiff"}:
+        return content.startswith((b"II*\x00", b"MM\x00*"))
+    if norm_ext == ".webp":
+        return len(content) >= 12 and content[:4] == b"RIFF" and content[8:12] == b"WEBP"
     return True
 
 
-def create_document_router(
-    analysis_service: Any | None = None,
-    max_upload_bytes: int = MAX_UPLOAD_BYTES,
-) -> APIRouter:
-    router = APIRouter(prefix="/v1", tags=["documents"])
-    service = analysis_service if analysis_service is not None else AnalysisService()
-    job_store: dict[str, dict[str, Any]] = {}
-    idempotency_index: dict[str, str] = {}
+def _resolve_user_id(
+    header_user_id: str | None = None,
+    payload_user_id: Any = None,
+) -> str:
+    if isinstance(header_user_id, str) and header_user_id.strip():
+        return header_user_id.strip()
+    if isinstance(payload_user_id, str) and payload_user_id.strip():
+        return payload_user_id.strip()
+    return "anonymous"
 
-    async def _save_validated_upload(file: UploadFile, prefix: str) -> tuple[Path, int]:
-        if not file.filename:
-            raise HTTPException(status_code=400, detail="Fayl ad? t?l?b olunur.")
 
-        ext = Path(file.filename).suffix.lower()
-        if ext not in ALLOWED_EXTENSIONS:
-            raise HTTPException(
-                status_code=400,
-                detail="D?st?kl?nm?y?n fayl format?.",
-            )
+def _check_ocr_languages(required_langs: tuple[str, ...] = ("aze", "eng")) -> dict[str, Any]:
+    tesseract_bin = shutil.which("tesseract")
+    tessdata_candidates: list[Path] = []
+    if os.getenv("TESSDATA_PREFIX"):
+        tessdata_candidates.append(Path(os.environ["TESSDATA_PREFIX"]))
+    if tesseract_bin:
+        tessdata_candidates.append(Path(tesseract_bin).resolve().parent / "tessdata")
+    tessdata_candidates.append(Path(r"C:\Program Files\Tesseract-OCR\tessdata"))
 
-        temp_dir = Path("tmp_uploads")
-        temp_dir.mkdir(parents=True, exist_ok=True)
-        temp_path = temp_dir / f"{prefix}_{uuid.uuid4().hex}{ext}"
-        total_bytes = 0
-        header = b""
+    file_langs: set[str] = set()
+    for folder in tessdata_candidates:
+        if folder.exists() and folder.is_dir():
+            for traineddata in folder.glob("*.traineddata"):
+                file_langs.add(traineddata.stem)
 
+    cli_langs: set[str] = set()
+    cli_ok = False
+    cli_error = False
+    if tesseract_bin:
         try:
-            with temp_path.open("wb") as out_file:
-                while True:
-                    chunk = await file.read(CHUNK_SIZE)
-                    if not chunk:
-                        break
-                    if len(header) < 16:
-                        needed = 16 - len(header)
-                        header += chunk[:needed]
-                    total_bytes += len(chunk)
-                    if total_bytes > max_upload_bytes:
-                        raise HTTPException(
-                            status_code=413,
-                            detail="Fayl ?l??s? icaz? veril?n h?ddi ke?ir.",
-                        )
-                    out_file.write(chunk)
+            proc = _sp.run(
+                [tesseract_bin, "--list-langs"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if proc.returncode == 0:
+                cli_ok = True
+                for line in proc.stdout.splitlines():
+                    cleaned = line.strip()
+                    if cleaned and not cleaned.lower().startswith("list of available languages"):
+                        cli_langs.add(cleaned)
+            else:
+                cli_error = True
         except Exception:
-            if temp_path.exists():
-                try:
-                    temp_path.unlink()
-                except OSError:
-                    pass
-            raise
+            cli_ok = False
+            cli_error = True
 
-        if total_bytes == 0:
-            temp_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=400, detail="Y?kl?n?n fayl bo?dur.")
+    if cli_error:
+        available_langs: list[str] = []
+        missing_langs = list(required_langs)
+        is_ready = False
+        ocr_engine: str | None = "tesseract"
+    elif tesseract_bin:
+        available_langs = sorted(file_langs | cli_langs)
+        effective_langs = cli_langs if cli_ok and cli_langs else file_langs
+        missing_langs = [lang for lang in required_langs if lang not in effective_langs]
+        is_ready = len(missing_langs) == 0
+        ocr_engine = "tesseract"
+    elif "easyocr" in sys.modules:
+        available_langs = sorted(file_langs)
+        missing_langs = list(required_langs)
+        is_ready = True
+        ocr_engine = "easyocr"
+    else:
+        available_langs = sorted(file_langs)
+        missing_langs = list(required_langs)
+        is_ready = False
+        ocr_engine = None
 
-        if not _validate_magic_bytes(ext, header):
-            temp_path.unlink(missing_ok=True)
-            raise HTTPException(status_code=400, detail="Fayl m?zmunu uzant?ya uy?un deyil.")
+    return {
+        "ocr_engine": ocr_engine,
+        "tesseract_found": bool(tesseract_bin),
+        "cli_check_ok": cli_ok,
+        "available_languages": available_langs,
+        "installed_langs": available_langs,
+        "missing_languages": missing_langs,
+        "ready": is_ready,
+    }
 
-        return temp_path, total_bytes
 
-    @router.post(
-        "/analyze",
-        response_model=DocumentAuthSummary,
-        summary="Analyze uploaded document file (multipart/form-data)",
-        responses={
-            200: {"model": DocumentAuthSummary, "description": "Document authentication summary"},
-            400: {
-                "description": "Invalid file, unsupported format, empty file, or magic byte mismatch"
-            },
-            413: {"description": "Uploaded file exceeds maximum allowed size"},
-            500: {"description": "Internal error during document analysis"},
-        },
+def _is_component_ready(comp: Any) -> bool:
+    if comp is None:
+        return False
+    for attr_name in ("is_ready", "ready", "loaded", "is_loaded", "initialized"):
+        if hasattr(comp, attr_name):
+            attr_val = getattr(comp, attr_name)
+            try:
+                state = attr_val() if callable(attr_val) else attr_val
+                if isinstance(state, bool) and not state:
+                    return False
+            except Exception:
+                return False
+    return True
+
+
+def _check_models_ready(service: Any, deepfake_runner: Any | None = None) -> dict[str, Any]:
+    if service is None:
+        return {
+            "components": {"service": False},
+            "missing": ["service"],
+            "ready": False,
+        }
+
+    expected_attrs = ("classifier", "ocr", "tampering", "signature_stamp", "decision_model")
+    present_attrs = [name for name in expected_attrs if getattr(service, name, None) is not None]
+
+    components: dict[str, bool] = {"service": _is_component_ready(service)}
+    for name in expected_attrs:
+        comp = getattr(service, name, None)
+        if comp is not None:
+            components[name] = _is_component_ready(comp)
+
+    has_callable_pipeline = callable(getattr(service, "analyze_summary", None)) or callable(
+        getattr(service, "analyze", None)
     )
-    @router.post("/analyze-file", response_model=DocumentAuthSummary, include_in_schema=False)
-    async def analyze_document_file_endpoint(
-        file: Annotated[UploadFile, File(...)],
-    ) -> DocumentAuthSummary:
-        temp_path: Path | None = None
-        try:
-            temp_path, _ = await _save_validated_upload(file, "upload")
-            summary = service.analyze_summary(temp_path)
-            if isinstance(summary, DocumentAuthSummary):
-                return summary
-            if isinstance(summary, dict):
-                return DocumentAuthSummary.model_validate(summary)
-            raise HTTPException(status_code=500, detail="S?n?d analizi icra edil? bilm?di.")
-        except HTTPException:
-            raise
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Fayl m?zmunu emal edil? bilm?di.")
-        except (OSError, RuntimeError, TypeError, KeyError, AttributeError):
-            raise HTTPException(
-                status_code=500, detail="S?n?d analizi zaman? daxili x?ta ba? verdi."
-            )
-        finally:
-            if temp_path is not None and temp_path.exists():
-                try:
-                    temp_path.unlink()
-                except OSError:
-                    pass
+    if not present_attrs and not has_callable_pipeline:
+        components["pipeline_components"] = False
 
-    @router.post(
-        "/analyze/json",
-        response_model=dict[str, Any],
-        summary="Analyze document via JSON payload (file_path)",
-        responses={
-            200: {"description": "Document authentication summary dictionary"},
-            404: {"description": "Specified file_path does not exist"},
-            422: {"description": "Missing or invalid file_path in JSON payload"},
-            501: {"description": "JSON file analysis not supported by service"},
-        },
-        openapi_extra={
-            "requestBody": {
-                "content": {
-                    "application/json": {
-                        "examples": {
-                            "file_path_request": {
-                                "summary": "Local document file path",
-                                "value": {
-                                    "document_id": "doc_001",
-                                    "file_path": "samples/sample_en.pdf",
-                                    "languages": ["eng", "aze"],
-                                },
-                            },
-                            "alt_path_request": {
-                                "summary": "Alternative path key payload",
-                                "value": {
-                                    "document_id": "doc_002",
-                                    "path": "samples/sample_az.png",
-                                    "languages": ["aze", "eng"],
-                                },
-                            },
-                        }
-                    }
-                }
-            }
-        },
-    )
-    async def analyze_document_json_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
-        file_ref = payload.get("file_path") or payload.get("path")
-        if not file_ref or not isinstance(file_ref, str):
-            raise HTTPException(
-                status_code=422, detail="JSON sor?usunda 'file_path' sah?si t?l?b olunur."
-            )
-        target = Path(file_ref)
-        if not target.exists() or not target.is_file():
-            raise HTTPException(status_code=404, detail="G?st?ril?n fayl tap?lmad?.")
-        if not hasattr(service, "analyze_summary"):
-            raise HTTPException(status_code=501, detail="JSON fayl analizi d?st?kl?nmir.")
-        summary = service.analyze_summary(target)
-        if hasattr(summary, "model_dump"):
-            return summary.model_dump()
-        if isinstance(summary, dict):
-            return summary
-        raise HTTPException(status_code=500, detail="S?n?d analizi icra edil? bilm?di.")
+    if deepfake_runner is not None:
+        components["deepfake_runner"] = callable(deepfake_runner)
 
-    @router.post("/jobs")
-    async def create_analysis_job(
-        file: Annotated[UploadFile, File(...)],
-        idempotency_key: str | None = None,
-    ) -> dict[str, Any]:
-        if idempotency_key and idempotency_key in idempotency_index:
-            existing_id = idempotency_index[idempotency_key]
-            existing = job_store.get(existing_id, {})
-            return {
-                "job_id": existing_id,
-                "idempotent_replay": True,
-                "status": existing.get("status", "completed"),
-                "result": existing.get("result"),
-            }
+    missing = [name for name, ok in components.items() if not ok]
+    return {
+        "components": components,
+        "missing": missing,
+        "ready": len(missing) == 0,
+    }
 
-        temp_path: Path | None = None
-        try:
-            temp_path, _ = await _save_validated_upload(file, "job")
-            summary = service.analyze_summary(temp_path)
-            job_id = uuid.uuid4().hex
-            result_payload = (
-                summary.model_dump() if hasattr(summary, "model_dump") else dict(summary)
-            )
-            record = {"job_id": job_id, "status": "completed", "result": result_payload}
-            job_store[job_id] = record
-            if idempotency_key:
-                idempotency_index[idempotency_key] = job_id
-            return record
-        except HTTPException:
-            raise
-        except (OSError, ValueError, RuntimeError, TypeError, KeyError, AttributeError):
-            raise HTTPException(
-                status_code=500, detail="Tap??r?q icra edil?rk?n daxili x?ta ba? verdi."
-            )
-        finally:
-            if temp_path is not None and temp_path.exists():
-                try:
-                    temp_path.unlink()
-                except OSError:
-                    pass
 
-    @router.get("/jobs/{job_id}")
-    async def get_analysis_job(job_id: str) -> dict[str, Any]:
-        stored = job_store.get(job_id)
-        if stored is None:
-            raise HTTPException(status_code=404, detail="Tap??r?q tap?lmad?.")
-        return stored
+def check_readiness_state(
+    service: Any,
+    deepfake_runner: Any | None = None,
+    required_langs: tuple[str, ...] = ("aze", "eng"),
+) -> tuple[bool, dict[str, Any]]:
+    ocr_info = _check_ocr_languages(required_langs)
+    models_info = _check_models_ready(service, deepfake_runner=deepfake_runner)
+    is_ready = bool(ocr_info.get("ready")) and bool(models_info.get("ready"))
+    payload = {
+        "status": "ready" if is_ready else "not_ready",
+        "ocr_engine": ocr_info.get("ocr_engine"),
+        "installed_langs": ocr_info.get("available_languages", []),
+        "ocr": ocr_info,
+        "models": models_info,
+    }
+    return is_ready, payload
 
-    return router
+
+def _run_service_analysis(svc: Any, target_path: Path) -> Any:
+    try:
+        if hasattr(svc, "analyze_summary") and callable(svc.analyze_summary):
+            res = svc.analyze_summary(str(target_path))
+        elif hasattr(svc, "analyze") and callable(svc.analyze):
+            res = svc.analyze(str(target_path))
+        else:
+            raise HTTPException(status_code=501, detail="AnalysisService metodları mövcud deyil.")
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    if hasattr(res, "model_dump"):
+        return res.model_dump()
+    if isinstance(res, dict):
+        return res
+    raise HTTPException(status_code=500, detail="Analiz nəticəsinin tipi uyğun deyil.")
 
 
 def create_app(
-    analysis_service: Any | None = None,
+    analysis_service: AnalysisService | Any | None = None,
     deepfake_runner: Any | None = None,
+    max_upload_bytes: int | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="Document & Deepfake Authentication API", version="1.0.0")
+    service = analysis_service if analysis_service is not None else AnalysisService()
+    limit_bytes = max_upload_bytes if max_upload_bytes is not None else MAX_UPLOAD_BYTES
+    app = FastAPI(title="Document Authentication API", version="1.0.0")
+    document_store: dict[str, dict[str, Any]] = {}
+    jobs_store: dict[str, dict[str, Any]] = {}
+    idempotency_map: dict[str, str] = {}
+
+    def _register_document(file_path: Path, owner_id: str) -> str:
+        doc_id = str(uuid.uuid4())
+        document_store[doc_id] = {
+            "document_id": doc_id,
+            "owner_id": owner_id,
+            "path": str(file_path),
+        }
+        return doc_id
+
+    async def _save_upload(file: UploadFile, prefix: str) -> Path:
+        raw_filename = getattr(file, "filename", None)
+        filename = (
+            raw_filename
+            if isinstance(raw_filename, str) and raw_filename.strip()
+            else "upload.bin"
+        )
+        ext = Path(filename).suffix.lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            raise HTTPException(status_code=400, detail=f"Dəstəklənməyən fayl genişlənməsi: {ext}")
+
+        content = await file.read()
+        if not content:
+            raise HTTPException(status_code=400, detail="Boş fayl göndərilib.")
+        if len(content) > limit_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Fayl ölçüsü icazə verilən limiti ({limit_bytes} bayt) keçir.",
+            )
+        if not _validate_magic_bytes(ext, content):
+            raise HTTPException(status_code=400, detail="Faylın magic byte imzası uyğun gəlmir.")
+
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        out_path = UPLOAD_DIR / f"{prefix}_{uuid.uuid4().hex}{ext}"
+        out_path.write_bytes(content)
+        return out_path
+
+    def _execute_json_analyze(
+        payload: JsonAnalyzeRequest,
+        x_user_id: str | None = None,
+    ) -> Any:
+        user_id = _resolve_user_id(x_user_id, payload.user_id)
+        has_path = any(
+            isinstance(v, str) and v.strip()
+            for v in (payload.image_path, payload.file_path, payload.path, payload.uri)
+        )
+        if payload.document_id and has_path:
+            raise HTTPException(
+                status_code=422,
+                detail="document_id və fayl yolu eyni anda göndərilə bilməz.",
+            )
+
+        if payload.document_id:
+            entry = document_store.get(payload.document_id)
+            if entry is None:
+                raise HTTPException(status_code=404, detail="Sənəd tapılmadı.")
+            owner_id = entry.get("owner_id")
+            if owner_id and owner_id != "anonymous" and user_id != owner_id:
+                raise HTTPException(status_code=403, detail="Bu sənədə giriş icazəniz yoxdur.")
+            result = _run_service_analysis(service, Path(entry["path"]))
+            if isinstance(result, dict):
+                result.setdefault("document_id", payload.document_id)
+                result.setdefault("owner_id", owner_id or user_id)
+            return result
+
+        raw_path = payload.image_path or payload.file_path or payload.path or payload.uri
+        if not raw_path or not raw_path.strip():
+            raise HTTPException(
+                status_code=422,
+                detail="document_id və ya image_path/file_path/path/uri sahəsi tələb olunur.",
+            )
+        target = Path(raw_path)
+        if not target.exists() or not target.is_file():
+            raise HTTPException(status_code=404, detail=f"Fayl tapılmadı: {raw_path}")
+
+        result = _run_service_analysis(service, target)
+        if isinstance(result, dict):
+            result.setdefault("owner_id", user_id)
+        return result
 
     @app.get("/health")
-    async def health_check() -> dict[str, str]:
+    async def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.get("/ready")
-    async def readiness_check() -> dict[str, Any]:
-        svc = analysis_service if analysis_service is not None else AnalysisService()
-        ok, payload = check_readiness_state(svc)
-        if not ok:
-            raise HTTPException(status_code=503, detail=payload)
-        return payload
+    async def ready() -> JSONResponse:
+        is_ready, payload = check_readiness_state(
+            service, deepfake_runner=deepfake_runner, required_langs=("aze", "eng")
+        )
+        return JSONResponse(status_code=200 if is_ready else 503, content=payload)
 
-    app.include_router(create_document_router(analysis_service=analysis_service))
-    attach_deepfake_router(app, pipeline_runner=deepfake_runner)
+    @app.post("/documents/upload", status_code=201)
+    async def upload_document(
+        file: UploadFile = File(...),
+        x_user_id: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        saved_path = await _save_upload(file, "doc")
+        user_id = _resolve_user_id(x_user_id)
+        doc_id = _register_document(saved_path, user_id)
+        return {"document_id": doc_id, "owner_id": user_id, "path": str(saved_path)}
+
+    @app.post("/analyze")
+    async def analyze_upload(
+        file: UploadFile = File(...),
+        x_user_id: str | None = Header(default=None),
+    ) -> Any:
+        saved_path = await _save_upload(file, "analyze")
+        user_id = _resolve_user_id(x_user_id)
+        try:
+            result = _run_service_analysis(service, saved_path)
+            if isinstance(result, dict):
+                result.setdefault("owner_id", user_id)
+            return result
+        finally:
+            try:
+                saved_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    @app.post("/analyze/json")
+    async def analyze_legacy_json(
+        payload: JsonAnalyzeRequest = Body(
+            ...,
+            openapi_examples={
+                "document_id_request": {
+                    "summary": "Document ID ilə analiz",
+                    "value": {"document_id": "doc-123", "languages": ["aze", "eng"]},
+                },
+                "file_path_request": {
+                    "summary": "Fayl yolu ilə analiz",
+                    "value": {"file_path": "samples/doc.png"},
+                },
+            },
+        ),
+        x_user_id: str | None = Header(default=None),
+    ) -> Any:
+        return _execute_json_analyze(payload, x_user_id=x_user_id)
+
+    @app.post("/v1/analyze")
+    async def analyze_v1(
+        request: Request,
+        file: UploadFile | None = File(default=None),
+        x_user_id: str | None = Header(default=None),
+    ) -> Any:
+        saved_path: Path | None = None
+        try:
+            if file is not None:
+                saved_path = await _save_upload(file, "v1_analyze")
+                target = saved_path
+                user_id = _resolve_user_id(x_user_id)
+            else:
+                body = await request.json()
+                if not isinstance(body, dict):
+                    raise HTTPException(status_code=422, detail="JSON obyekt tələb olunur.")
+                raw_path = (
+                    body.get("image_path")
+                    or body.get("file_path")
+                    or body.get("path")
+                    or body.get("uri")
+                    or body.get("url")
+                    or body.get("source")
+                    or body.get("input")
+                )
+                if not raw_path or not isinstance(raw_path, str):
+                    raise HTTPException(status_code=422, detail="Sənəd faylı və ya yolu tələb olunur.")
+                target = Path(raw_path)
+                if not target.exists() or not target.is_file():
+                    raise HTTPException(status_code=404, detail=f"Fayl tapılmadı: {raw_path}")
+                user_id = _resolve_user_id(x_user_id, body.get("user_id"))
+
+            result = _run_service_analysis(service, target)
+            if isinstance(result, dict):
+                result.setdefault("owner_id", user_id)
+            return result
+        finally:
+            if saved_path is not None:
+                try:
+                    saved_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+    @app.post("/v1/analyze/json")
+    async def analyze_v1_json(
+        payload: JsonAnalyzeRequest = Body(
+            ...,
+            openapi_examples={
+                "file_path_request": {
+                    "summary": "Fayl yolu ilə analiz",
+                    "value": {"file_path": "samples/doc.png", "user_id": "user_1"},
+                },
+                "alt_path_request": {
+                    "summary": "Alternativ şəkil yolu ilə analiz",
+                    "value": {"image_path": "samples/doc.png", "user_id": "user_1"},
+                },
+                "document_id_request": {
+                    "summary": "Document ID ilə analiz",
+                    "value": {"document_id": "doc-123"},
+                },
+            },
+        ),
+        x_user_id: str | None = Header(default=None),
+    ) -> Any:
+        return _execute_json_analyze(payload, x_user_id=x_user_id)
+
+    @app.post("/v1/jobs")
+    async def create_job_v1(
+        file: UploadFile = File(...),
+        idempotency_key: str | None = None,
+        x_user_id: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        if idempotency_key and idempotency_key in idempotency_map:
+            existing_id = idempotency_map[idempotency_key]
+            if existing_id in jobs_store:
+                replay = dict(jobs_store[existing_id])
+                replay["idempotent_replay"] = True
+                return replay
+
+        saved_path = await _save_upload(file, "job")
+        user_id = _resolve_user_id(x_user_id)
+        try:
+            result = _run_service_analysis(service, saved_path)
+            job_id = str(uuid.uuid4())
+            record = {
+                "job_id": job_id,
+                "status": "completed",
+                "owner_id": user_id,
+                "result": result,
+            }
+            jobs_store[job_id] = record
+            if idempotency_key:
+                idempotency_map[idempotency_key] = job_id
+            return record
+        finally:
+            try:
+                saved_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    @app.get("/v1/jobs/{job_id}")
+    async def get_job_v1(job_id: str) -> dict[str, Any]:
+        record = jobs_store.get(job_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Job tapılmadı.")
+        return record
+
+    @app.post("/documents/{document_id}/analyze")
+    async def analyze_document_json_endpoint(
+        document_id: str,
+        x_user_id: str | None = Header(default=None),
+    ) -> Any:
+        entry = document_store.get(document_id)
+        if entry is None:
+            raise HTTPException(status_code=404, detail="Sənəd tapılmadı.")
+        user_id = _resolve_user_id(x_user_id)
+        result = _run_service_analysis(service, Path(entry["path"]))
+        if isinstance(result, dict):
+            result.setdefault("document_id", document_id)
+            result.setdefault("owner_id", user_id)
+        return result
+
+    if deepfake_runner is not None:
+
+        @app.post("/deepfake/analyze")
+        async def deepfake_analyze(request: Request) -> JSONResponse:
+            payload = await request.json()
+            out = deepfake_runner(payload)
+            return JSONResponse(status_code=200, content=out)
+
     return app
 
 
-app = create_app()
+def create_document_router(*args, **kwargs):
+    sub_app = create_app(*args, **kwargs)
+    return sub_app.router

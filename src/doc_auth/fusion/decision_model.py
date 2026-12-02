@@ -3,15 +3,15 @@ from typing import Any
 
 class DecisionModel:
     """
-    Ingestion, metadata, OCR, classification v? forensics siqnallar?n? birl??dir?r?k
-    yekun s?n?d autentifikasiya q?rar?, risk bal? v? ??ki ?sasland?rmas? ??xar?r.
+    Ingestion, metadata, OCR, classification və forensics siqnallarını birləşdirərək
+    yekun sənəd autentifikasiya qərarı, risk balı və çəki əsaslandırması çıxarır.
     """
 
     SCHEMA_VERSION = "1.1.0"
 
     def __init__(self, suspicious_threshold: float = 0.6) -> None:
         if not (0.0 <= suspicious_threshold <= 1.0):
-            raise ValueError("suspicious_threshold [0.0, 1.0] aral???nda olmal?d?r.")
+            raise ValueError("suspicious_threshold [0.0, 1.0] aralığında olmalıdır.")
         self.suspicious_threshold = suspicious_threshold
 
     def decide(self, signals: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -112,7 +112,11 @@ class DecisionModel:
                 }
             )
 
-        if weight_sum <= 0.0:
+        only_inconclusive_classification = (
+            len(contributions) == 1 and cls_status == "inconclusive"
+        )
+
+        if weight_sum <= 0.0 or only_inconclusive_classification:
             return {
                 "schema_version": self.SCHEMA_VERSION,
                 "status": "inconclusive",
@@ -120,8 +124,8 @@ class DecisionModel:
                 "is_authentic": None,
                 "is_suspicious": None,
                 "risk_score": None,
-                "contributions": [],
-                "reason": "Q?rar verm?k ???n kifay?t q?d?r etibarl? siqnal yoxdur.",
+                "contributions": contributions,
+                "reason": "Qərar vermək üçün kifayət qədər etibarlı siqnal yoxdur.",
             }
 
         risk_score = round(max(0.0, min(1.0, risk_points / weight_sum)), 4)
