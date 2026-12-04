@@ -10,7 +10,12 @@ from api.schemas.document import DocumentAnalysisRequest
 from api.services.analysis_service import AnalysisService as ApiAnalysisService
 from api.services.analysis_service import _decode_base64_image
 from doc_auth.service import AnalysisService
-from doc_auth.utils.logging_utils import get_logger, get_request_id, reset_request_id, set_request_id
+from doc_auth.utils.logging_utils import (
+    get_logger,
+    get_request_id,
+    reset_request_id,
+    set_request_id,
+)
 
 
 class _DummyOk:

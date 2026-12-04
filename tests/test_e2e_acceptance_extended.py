@@ -27,7 +27,7 @@ def test_document_analyze_valid_image_schema():
     app = create_app()
     client = TestClient(app)
     payload = _make_png_bytes()
-    resp = client.post("/v1/analyze", files={"file": ("doc.png", payload, "image/png")})
+    resp = client.post("/v1/analyze", headers={"Authorization": "Bearer e2e_tok"}, files={"file": ("doc.png", payload, "image/png")})
     assert resp.status_code == 200
     body = resp.json()
     assert "decision" in body
@@ -38,7 +38,7 @@ def test_reject_corrupted_or_oversized_upload():
     app = create_app()
     client = TestClient(app)
     bad_ext = client.post(
-        "/v1/analyze", files={"file": ("malware.exe", b"MZ\x90\x00", "application/octet-stream")}
+        "/v1/analyze", headers={"Authorization": "Bearer e2e_tok"}, files={"file": ("malware.exe", b"MZ\x90\x00", "application/octet-stream")}
     )
     assert bad_ext.status_code == 400
 
@@ -49,20 +49,21 @@ def test_job_endpoint_and_idempotency():
     payload = _make_png_bytes()
     r1 = client.post(
         "/v1/jobs?idempotency_key=idem-123",
-        files={"file": ("doc.png", payload, "image/png")},
+        headers={"Authorization": "Bearer e2e_tok"}, files={"file": ("doc.png", payload, "image/png")},
     )
     assert r1.status_code == 200
     job_id = r1.json()["job_id"]
 
     r2 = client.post(
         "/v1/jobs?idempotency_key=idem-123",
+        headers={"Authorization": "Bearer e2e_tok"},
         files={"file": ("doc.png", payload, "image/png")},
     )
     assert r2.status_code == 200
     assert r2.json()["job_id"] == job_id
     assert r2.json().get("idempotent_replay") is True
 
-    status_resp = client.get(f"/v1/jobs/{job_id}")
+    status_resp = client.get(f"/v1/jobs/{job_id}", headers={"Authorization": "Bearer e2e_tok"})
     assert status_resp.status_code == 200
     assert status_resp.json()["status"] == "completed"
 

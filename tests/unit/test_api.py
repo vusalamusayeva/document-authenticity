@@ -90,12 +90,12 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
     assert client.get("/ready").status_code == 503
 
     png_bytes = b"\x89PNG\r\n\x1a\n" + b"0" * 32
-    res_ok = client.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")})
+    res_ok = client.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")})
     assert res_ok.status_code == 200
     assert res_ok.json()["decision"] == "authentic"
 
     c_obj = TestClient(doc_api.create_app(analysis_service=_DummyService(mode="summary_obj")))
-    res_obj = c_obj.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")})
+    res_obj = c_obj.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")})
     assert res_obj.status_code == 200
     assert res_obj.json()["decision"] == "authentic"
 
@@ -108,14 +108,14 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
     assert exc_empty.value.status_code == 400
 
     assert (
-        client.post("/v1/analyze", files={"file": ("doc.txt", b"hello", "text/plain")}).status_code
+        client.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.txt", b"hello", "text/plain")}).status_code
         == 400
     )
     assert (
-        client.post("/v1/analyze", files={"file": ("doc.png", b"", "image/png")}).status_code == 400
+        client.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", b"", "image/png")}).status_code == 400
     )
     assert (
-        client.post("/v1/analyze", files={"file": ("doc.png", b"NOTPNG", "image/png")}).status_code
+        client.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", b"NOTPNG", "image/png")}).status_code
         == 400
     )
 
@@ -124,7 +124,8 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
     )
     assert (
         small_client.post(
-            "/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}
+            "/v1/analyze",
+            headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}
         ).status_code
         == 413
     )
@@ -133,7 +134,7 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
         doc_api.create_document_router(analysis_service=_DummyService(mode="raise_value"))
     )
     assert (
-        c_val.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        c_val.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}).status_code
         == 400
     )
 
@@ -141,7 +142,7 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
         doc_api.create_document_router(analysis_service=_DummyService(mode="raise_runtime"))
     )
     assert (
-        c_rt.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        c_rt.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}).status_code
         == 500
     )
 
@@ -149,37 +150,39 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
         doc_api.create_document_router(analysis_service=_DummyService(mode="bad_type"))
     )
     assert (
-        c_bad.post("/v1/analyze", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        c_bad.post("/v1/analyze", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}).status_code
         == 500
     )
 
     sample_file = tmp_path / "sample.png"
     sample_file.write_bytes(png_bytes)
-    assert client.post("/v1/analyze/json", json={}).status_code == 422
+    assert client.post("/v1/analyze/json", headers={"Authorization": "Bearer u1_tok"}, json={}).status_code == 422
     assert (
-        client.post("/v1/analyze/json", json={"file_path": str(tmp_path / "nope.png")}).status_code
+        client.post("/v1/analyze/json", headers={"Authorization": "Bearer u1_tok"}, json={"document_id": "missing_doc_id"}).status_code
         == 404
     )
-    r_json_ok = client.post("/v1/analyze/json", json={"file_path": str(sample_file)})
+    up_json = client.post("/v1/documents", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("sample.png", sample_file.read_bytes(), "image/png")})
+    r_json_ok = client.post("/v1/analyze/json", headers={"Authorization": "Bearer u1_tok"}, json={"document_id": up_json.json()["document_id"]})
     assert r_json_ok.status_code == 200
     assert r_json_ok.json()["decision"] == "authentic"
 
     no_sum_svc = types.SimpleNamespace()
     c_501 = _router_client(doc_api.create_document_router(analysis_service=no_sum_svc))
-    assert c_501.post("/v1/analyze/json", json={"file_path": str(sample_file)}).status_code == 501
+    up_501 = c_501.post("/v1/documents", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("sample.png", sample_file.read_bytes(), "image/png")})
+    assert c_501.post("/v1/analyze/json", headers={"Authorization": "Bearer u1_tok"}, json={"document_id": up_501.json()["document_id"]}).status_code == 501
 
-    assert client.get("/v1/jobs/unknown-id").status_code == 404
+    assert client.get("/v1/jobs/unknown-id", headers={"Authorization": "Bearer u1_tok"}).status_code == 404
     j1 = client.post(
-        "/v1/jobs?idempotency_key=k1", files={"file": ("doc.png", png_bytes, "image/png")}
+        "/v1/jobs?idempotency_key=k1", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}
     )
     assert j1.status_code == 200
     job_id = j1.json()["job_id"]
     j2 = client.post(
-        "/v1/jobs?idempotency_key=k1", files={"file": ("doc.png", png_bytes, "image/png")}
+        "/v1/jobs?idempotency_key=k1", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}
     )
     assert j2.status_code == 200
     assert j2.json()["idempotent_replay"] is True
-    assert client.get(f"/v1/jobs/{job_id}").status_code == 200
+    assert client.get(f"/v1/jobs/{job_id}", headers={"Authorization": "Bearer u1_tok"}).status_code == 200
 
     orig_unlink = Path.unlink
 
@@ -193,7 +196,7 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
         doc_api.create_document_router(analysis_service=_DummyService(mode="raise_runtime"))
     )
     assert (
-        c_job_err.post("/v1/jobs", files={"file": ("doc.png", png_bytes, "image/png")}).status_code
+        c_job_err.post("/v1/jobs", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}).status_code
         == 500
     )
     monkeypatch.setattr(Path, "unlink", orig_unlink)
@@ -226,6 +229,7 @@ def test_api_readiness_unlink_oserror_json_500_and_job_http_err(
     )
     resp_500 = bad_client.post(
         "/v1/analyze",
+        headers={"Authorization": "Bearer u1_tok"},
         files={"file": ("doc.pdf", b"%PDF-1.4\n%EOF\n", "application/pdf")},
     )
     assert resp_500.status_code == 500
@@ -237,17 +241,19 @@ def test_api_readiness_unlink_oserror_json_500_and_job_http_err(
     )
     resp_413 = tiny_client.post(
         "/v1/analyze",
+        headers={"Authorization": "Bearer u1_tok"},
         files={"file": ("doc.pdf", b"%PDF-1.4-large", "application/pdf")},
     )
     assert resp_413.status_code == 413
 
-    sample = tmp_path / "sample.pdf"
-    sample.write_bytes(b"%PDF-1.4\n%EOF\n")
-    resp_json_500 = bad_client.post("/v1/analyze/json", json={"file_path": str(sample)})
+    pdf_bytes = b"%PDF-1.4\n%EOF\n"
+    up_j500 = bad_client.post("/v1/documents", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("sample.pdf", pdf_bytes, "application/pdf")})
+    resp_json_500 = bad_client.post("/v1/analyze/json", headers={"Authorization": "Bearer u1_tok"}, json={"document_id": up_j500.json()["document_id"]})
     assert resp_json_500.status_code == 500
 
     resp_job_400 = bad_client.post(
         "/v1/jobs",
+        headers={"Authorization": "Bearer u1_tok"},
         files={"file": ("bad.txt", b"hello", "text/plain")},
     )
     assert resp_job_400.status_code == 400

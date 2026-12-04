@@ -110,7 +110,7 @@ def test_run_classifier_analyze_and_summary(tmp_path: Path) -> None:
     assert isinstance(summary, DocumentAuthSummary)
     assert summary.decision == "authentic"
     assert summary.overall_risk_score == pytest.approx(0.1)
-    assert len(checks := summary.checks) == 6
+    assert len(summary.checks) == 6
     assert isinstance(seen_payloads[0], np.ndarray)
     assert seen_payloads[0].shape == (4, 4, 3)
 

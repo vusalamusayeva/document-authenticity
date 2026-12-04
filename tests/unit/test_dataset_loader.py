@@ -67,6 +67,6 @@ def test_dataset_loader_directory_and_errors(
             else False
         ),
     )
-    monkeypatch.setattr(Path, "is_dir", lambda self: False if self == special else False)
+    monkeypatch.setattr(Path, "is_dir", lambda self: False)
     with pytest.raises(ValueError):
         loader.load(special)

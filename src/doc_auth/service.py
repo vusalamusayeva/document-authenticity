@@ -17,8 +17,10 @@ from doc_auth.metadata.metadata_analysis import MetadataAnalyzer
 from doc_auth.ocr.ocr_check import OCRChecker
 from doc_auth.schemas.pipeline_schemas import ArtifactCheckResult, DocumentAuthSummary
 
+explain_module: Any = None
 try:
-    from doc_auth.explainability import explain as explain_module
+    from doc_auth.explainability import explain as _explain_mod
+    explain_module = _explain_mod
 except Exception:
     explain_module = None
 

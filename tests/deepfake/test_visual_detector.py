@@ -43,7 +43,7 @@ def test_visual_detector_rejects_unsupported_extension(tmp_path: Path) -> None:
         detector.verify_model_weights()
 
 
-def test_visual_detector_rejects_unsupported_extension(tmp_path: Path) -> None:
+def test_visual_detector_rejects_unsupported_extension_second(tmp_path: Path) -> None:
     bad_ckpt = tmp_path / "weights.txt"
     bad_ckpt.write_text("not a checkpoint", encoding="utf-8")
 

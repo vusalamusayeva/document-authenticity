@@ -126,7 +126,7 @@ def test_acceptance_parallel_upload_api(tmp_path: Path) -> None:
         return payload
 
     def _call_one(path: Path) -> tuple[int, dict]:
-        resp = client.post("/v1/analyze", json=_build_payload(path))
+        resp = client.post("/v1/analyze", headers={"Authorization": "Bearer acc_parallel_tok"}, json=_build_payload(path))
         return resp.status_code, resp.json()
 
     t0 = time.perf_counter()

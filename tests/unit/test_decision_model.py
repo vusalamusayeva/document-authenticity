@@ -39,3 +39,21 @@ def test_decide_returns_inconclusive_when_no_valid_signals() -> None:
     assert result["status"] == "inconclusive"
     assert result["decision"] == "inconclusive"
     assert result["risk_score"] is None
+
+
+def test_decision_model_contributions_and_document_type():
+    model = DecisionModel(suspicious_threshold=0.5)
+    out = model.decide(
+        {
+            "forensics": {"tampering_score": 0.8},
+            "metadata": {"status": "success", "suspicious": False},
+            "ocr": {"status": "success", "suspicious": False},
+            "classification": {"status": "success", "document_type": "unknown"},
+        }
+    )
+    signals_seen = {item["signal"] for item in out["contributions"]}
+    assert "forensics.tampering_score" in signals_seen
+    assert "metadata.suspicious" in signals_seen
+    assert "ocr.suspicious" in signals_seen
+    assert "classification.document_type" in signals_seen
+    assert out["decision"] == "suspicious"

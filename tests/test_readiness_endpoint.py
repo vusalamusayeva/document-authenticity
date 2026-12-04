@@ -1,50 +1,46 @@
-from pathlib import Path
-from typing import Any
+﻿from fastapi.testclient import TestClient
 
-from doc_auth.service import AnalysisService
-
-
-class _DummyOk:
-    def __init__(self, payload: dict[str, Any]) -> None:
-        self._payload = payload
-
-    def analyze(self, _x: Any) -> dict[str, Any]:
-        return dict(self._payload)
+from doc_auth import api as doc_api_mod
+from doc_auth.api import create_app
 
 
-class _ExplodingModule:
-    def analyze(self, _x: Any) -> dict[str, Any]:
-        raise RuntimeError("Modul gözlənilməz xəta verdi")
+class _ReadyService:
+    def analyze_summary(self, path):
+        return {"verdict": "authentic", "confidence": 0.9}
 
 
-class _InconclusiveDecision:
-    def decide(self, _signals: Any) -> dict[str, Any]:
-        return {"decision": "inconclusive", "risk_score": None}
-
-
-class _DummyExplainer:
-    def explain(self, _ctx: Any) -> dict[str, Any]:
-        return {"status": "success", "summary": "ok"}
-
-
-def test_analysis_service_handles_module_errors_and_inconclusive_status(tmp_path: Path) -> None:
-    sample = tmp_path / "sample.png"
-    sample.write_bytes(b"img-bytes")
-
-    svc = AnalysisService(
-        loader=_DummyOk({"status": "success"}),
-        detector=_DummyOk({"status": "success"}),
-        metadata_analyzer=_ExplodingModule(),
-        ocr_checker=_DummyOk({"status": "success"}),
-        classifier=_DummyOk({"status": "inconclusive"}),
-        tampering_detector=_DummyOk({"status": "success"}),
-        decision_model=_InconclusiveDecision(),
-        explainer=_DummyExplainer(),
+def test_ready_returns_503_when_ocr_or_model_missing(monkeypatch):
+    monkeypatch.setattr(
+        doc_api_mod,
+        "check_readiness_state",
+        lambda svc, **kwargs: (
+            False,
+            {
+                "status": "not_ready",
+                "model_ready": True,
+                "ocr_ready": False,
+                "missing_langs": ["aze"],
+            },
+        ),
     )
+    client = TestClient(create_app(analysis_service=_ReadyService()))
+    resp = client.get("/ready")
+    assert resp.status_code == 503
+    assert resp.json()["status"] == "not_ready"
 
-    summary = svc.analyze_summary(sample)
-    assert summary.decision == "inconclusive"
-    assert summary.status == "inconclusive"
-    meta_check = next(c for c in summary.checks if c.module == "metadata")
-    assert meta_check.status == "error"
-    assert "error" in meta_check.details
+
+def test_ready_returns_200_when_model_and_ocr_ready(monkeypatch):
+    monkeypatch.setattr(
+        doc_api_mod,
+        "check_readiness_state",
+        lambda svc, **kwargs: (
+            True,
+            {"status": "ready", "model_ready": True, "ocr_ready": True, "missing_langs": []},
+        ),
+    )
+    client = TestClient(create_app(analysis_service=_ReadyService()))
+    resp = client.get("/ready")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "ready"
+
+

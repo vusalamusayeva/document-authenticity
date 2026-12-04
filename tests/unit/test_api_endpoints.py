@@ -37,6 +37,7 @@ def test_analyze_upload_size_empty_and_magic_byte_errors(tmp_path) -> None:
     # 1. Fayl ?l??s? limiti (413)
     r_413 = mini_client.post(
         "/v1/analyze",
+        headers={"Authorization": "Bearer ep_tok"},
         files={"file": ("big.png", b"\x89PNG\r\n\x1a\n" + (b"a" * 50), "image/png")},
     )
     assert r_413.status_code == 413
@@ -44,6 +45,7 @@ def test_analyze_upload_size_empty_and_magic_byte_errors(tmp_path) -> None:
     # 2. Bo? fayl (400)
     r_empty = mini_client.post(
         "/v1/analyze",
+        headers={"Authorization": "Bearer ep_tok"},
         files={"file": ("empty.png", b"", "image/png")},
     )
     assert r_empty.status_code == 400
@@ -51,15 +53,16 @@ def test_analyze_upload_size_empty_and_magic_byte_errors(tmp_path) -> None:
     # 3. Magic byte uzant?ya uy?un deyil (400)
     r_bad_magic = mini_client.post(
         "/v1/analyze",
+        headers={"Authorization": "Bearer ep_tok"},
         files={"file": ("fake.png", b"NOT_A_PNG_HEADER", "image/png")},
     )
     assert r_bad_magic.status_code == 400
 
     # 4. /v1/analyze/json validasiya v? u?urlu ?a??r??
-    r_422 = client.post("/v1/analyze/json", json={})
+    r_422 = client.post("/v1/analyze/json", headers={"Authorization": "Bearer ep_tok"}, json={})
     assert r_422.status_code == 422
 
-    r_404 = client.post("/v1/analyze/json", json={"file_path": str(tmp_path / "missing.png")})
+    r_404 = client.post("/v1/analyze/json", headers={"Authorization": "Bearer ep_tok"}, json={"document_id": "missing_doc"})
     assert r_404.status_code == 404
 
     img_file = tmp_path / "json_doc.png"
@@ -67,7 +70,8 @@ def test_analyze_upload_size_empty_and_magic_byte_errors(tmp_path) -> None:
     cv2.putText(canvas, "TEST JSON", (40, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (10, 10, 10), 2)
     cv2.imwrite(str(img_file), canvas)
 
-    r_200 = client.post("/v1/analyze/json", json={"file_path": str(img_file)})
+    up_ep = client.post("/v1/documents", headers={"Authorization": "Bearer ep_tok"}, files={"file": ("doc.png", img_file.read_bytes(), "image/png")})
+    r_200 = client.post("/v1/analyze/json", headers={"Authorization": "Bearer ep_tok"}, json={"document_id": up_ep.json()["document_id"]})
     assert r_200.status_code == 200
     assert "checks" in r_200.json()
 
@@ -103,5 +107,6 @@ def test_v1_analyze_single_post_and_openapi_examples() -> None:
     assert "200" in schema["paths"]["/v1/analyze"]["post"]["responses"]
     json_post = schema["paths"]["/v1/analyze/json"]["post"]
     examples = json_post["requestBody"]["content"]["application/json"]["examples"]
-    assert "file_path_request" in examples
-    assert "alt_path_request" in examples
+    assert "file_path_request" not in examples
+    assert "alt_path_request" not in examples
+    assert "document_id_request" in examples
