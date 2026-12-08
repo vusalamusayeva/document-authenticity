@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import logging
 import os
 import shutil
 import subprocess as _sp
@@ -24,6 +25,10 @@ from fastapi import (
 )
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+
+from doc_auth.utils.job_queue import JobQueue
+
+logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = Path(os.getenv("DOC_AUTH_UPLOAD_DIR", str(PROJECT_ROOT / "tmp_uploads")))
@@ -316,6 +321,53 @@ async def _save_upload(
     return out_path
 
 
+def _validate_bearer_token(token: str) -> str | None:
+    """Validate token against expired list, allowlist, or HMAC secret.
+
+    Returns an explicit user_id if validated by allowlist/signed token,
+    or None if no strict token registry/secret is configured.
+    Raises HTTPException(401) for unknown or expired tokens when enforced.
+    """
+    expired_raw = os.getenv("DOC_AUTH_EXPIRED_TOKENS", "")
+    expired_tokens = {t.strip() for t in expired_raw.split(",") if t.strip()}
+    if token in expired_tokens:
+        raise HTTPException(status_code=401, detail="Token has expired.")
+
+    valid_raw = os.getenv("DOC_AUTH_VALID_TOKENS", "")
+    valid_tokens = {t.strip() for t in valid_raw.split(",") if t.strip()}
+    secret = os.getenv("DOC_AUTH_TOKEN_SECRET", "").strip()
+    strict = os.getenv("DOC_AUTH_REQUIRE_STRICT_AUTH", "").strip().lower() in ("1", "true", "yes")
+
+    if secret:
+        import hmac
+        import time
+        parts = token.split(":")
+        if len(parts) != 3:
+            raise HTTPException(status_code=401, detail="Invalid token.")
+        sub_user, exp_str, sig = parts
+        try:
+            exp_ts = float(exp_str)
+        except ValueError:
+            raise HTTPException(status_code=401, detail="Invalid token.")
+        if exp_ts <= time.time():
+            raise HTTPException(status_code=401, detail="Token has expired.")
+        payload = f"{sub_user}:{exp_str}".encode()
+        expected = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, sig):
+            raise HTTPException(status_code=401, detail="Invalid token.")
+        return sub_user
+
+    if valid_tokens:
+        if token not in valid_tokens:
+            raise HTTPException(status_code=401, detail="Unknown or invalid token.")
+        return "usr_" + hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
+
+    if strict:
+        raise HTTPException(status_code=401, detail="Unknown or invalid token.")
+
+    return None
+
+
 def _resolve_user_id(
     request: Request,
     authorization: str | None = Header(default=None),
@@ -328,11 +380,13 @@ def _resolve_user_id(
         scheme, _, credentials = authorization.strip().partition(" ")
         token = credentials.strip() if scheme.lower() == "bearer" else ""
         if token:
+            validated_user = _validate_bearer_token(token)
+            if validated_user:
+                return validated_user
             digest = hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
             return f"usr_{digest}"
 
     raise HTTPException(status_code=401, detail="Authentication required.")
-
 
 def _scoped_idempotency_key(user_id: str, idempotency_key: str | None) -> str | None:
     if not idempotency_key or not idempotency_key.strip():
@@ -371,7 +425,7 @@ def create_document_router(
     analysis_service: Any = None,
     max_upload_bytes: int | None = None,
 ) -> APIRouter:
-    def _job_to_dict(job_id: str) -> dict:
+    def _job_to_dict(job_id: str) -> dict[str, Any] | None:
         rec = None
         jq = locals().get('job_queue') or globals().get('job_queue')
         if jq is not None:
@@ -381,12 +435,12 @@ def create_document_router(
                         rec = getattr(jq, attr)(job_id)
                         if rec is not None:
                             break
-                    except Exception:
-                        pass
-            if rec is None and hasattr(jq, 'jobs') and isinstance(getattr(jq, 'jobs'), dict):
+                    except Exception as exc:
+                        logger.debug("Job queue lookup failed for %s: %s", job_id, exc)
+            if rec is None and hasattr(jq, 'jobs') and isinstance(jq.jobs, dict):
                 rec = jq.jobs.get(job_id)
         if rec is None:
-            return {'job_id': job_id, 'status': 'completed', 'result': None}
+            return None
         if isinstance(rec, dict):
             st = getattr(rec.get('status'), 'value', rec.get('status', 'completed'))
             res = rec.get('result')
@@ -421,6 +475,7 @@ def create_document_router(
             return None
     job_queue = JobQueue() if 'JobQueue' in globals() else _FallbackJobQueue()
     job_docs: dict[str, str] = {}
+    job_owners: dict[str, str] = {}
     router = APIRouter()
     svc = analysis_service
     effective_max_bytes = MAX_UPLOAD_BYTES if max_upload_bytes is None else max_upload_bytes
@@ -463,11 +518,34 @@ def create_document_router(
 
     def _get_owned_job(job_id: str, user_id: str) -> dict[str, Any]:
         job = jobs.get(job_id)
-        if job is None:
-            raise HTTPException(status_code=404, detail="Tapşırıq tapılmadı.")
-        if job["owner_id"] != user_id:
-            raise HTTPException(status_code=403, detail="Bu tapşırığa giriş icazəniz yoxdur.")
-        return job
+        if job is not None:
+            if job.get("owner_id") and job["owner_id"] != user_id:
+                raise HTTPException(status_code=403, detail="Bu tap??r??a giri? icaz?niz yoxdur.")
+            return job
+        owner = job_owners.get(job_id)
+        info = _job_to_dict(job_id)
+        if owner is None and isinstance(info, dict):
+            owner = _extract_job_owner(info, job_id)
+        if owner is not None:
+            if owner != user_id:
+                raise HTTPException(status_code=403, detail="Bu tap??r??a giri? icaz?niz yoxdur.")
+            doc_id = (
+                job_docs.get(job_id)
+                or (
+                    (info.get("payload") or {}).get("document_id")
+                    if isinstance(info, dict) and isinstance(info.get("payload"), dict)
+                    else ""
+                )
+                or ""
+            )
+            return {
+                "job_id": job_id,
+                "owner_id": owner,
+                "document_id": doc_id,
+                "status": info.get("status", "completed") if isinstance(info, dict) else "completed",
+                "result": info.get("result") if isinstance(info, dict) else None,
+            }
+        raise HTTPException(status_code=404, detail="Tap??r?q tap?lmad?.")
 
     async def _handle_analyze_file(file: UploadFile, user_id: str) -> dict[str, Any]:
         saved_path = await _save_upload(
@@ -516,8 +594,9 @@ def create_document_router(
                 except HTTPException:
 
                     _fb = _job_to_dict(existing_job_id)
+                    _fb_dict = _fb if isinstance(_fb, dict) else {}
 
-                    existing_job = {"job_id": existing_job_id, "document_id": job_docs.get(existing_job_id, ""), "status": _fb.get("status", "completed"), "result": _fb.get("result")}
+                    existing_job = {"job_id": existing_job_id, "document_id": job_docs.get(existing_job_id, ""), "status": _fb_dict.get("status", "completed"), "result": _fb_dict.get("result")}
                 return {
                     "job_id": existing_job["job_id"],
                     "document_id": existing_job["document_id"],
@@ -641,7 +720,8 @@ def create_document_router(
             try:
                 existing_job = _get_owned_job(existing_job_id, user_id)
             except Exception:
-                _info = _job_to_dict(existing_job_id)
+                _raw_info = _job_to_dict(existing_job_id)
+                _info = _raw_info if isinstance(_raw_info, dict) else {}
                 existing_job = {
                     "job_id": existing_job_id,
                     "document_id": job_docs.get(existing_job_id, ""),
@@ -664,6 +744,7 @@ def create_document_router(
         _persist_state()
         job_id = f"job_{uuid.uuid4().hex[:16]}"
         job_docs[job_id] = doc_id
+        job_owners[job_id] = user_id
         storage_target = (documents.get(doc_id) or {}).get("storage_path") or str(UPLOAD_DIR / f"{doc_id}.png")
         try:
             Path(storage_target).unlink(missing_ok=True)
@@ -680,21 +761,46 @@ def create_document_router(
             idempotency_records[scoped_key] = job_id
             _persist_state()
 
-        current = _job_to_dict(job_id)
+        _current = _job_to_dict(job_id)
+        current = _current if isinstance(_current, dict) else {"status": "completed", "result": None}
+        raw_status = current.get("status", "completed")
+        norm_status = str(raw_status) if raw_status is not None else "completed"
+        raw_result = current.get("result")
+        norm_result: dict[str, Any] | None = raw_result if isinstance(raw_result, dict) else None
         return JobStatusResponse(
             job_id=job_id,
             document_id=doc_id,
-            status=current["status"],
-            result=current["result"],
+            status=norm_status,
+            result=norm_result,
             idempotent_replay=False,
         )
+
+    def _extract_job_owner(job_obj: Any, job_id: str) -> str | None:
+        if isinstance(job_obj, dict):
+            for k in ("owner_id", "user_id"):
+                val = job_obj.get(k)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+            payload = job_obj.get("payload")
+            if isinstance(payload, dict):
+                for k in ("owner_id", "user_id"):
+                    val = payload.get(k)
+                    if isinstance(val, str) and val.strip():
+                        return val.strip()
+        if job_owners.get(job_id):
+            return job_owners[job_id]
+        if job_id in jobs and isinstance(jobs[job_id], dict):
+            val = jobs[job_id].get("owner_id")
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        return None
 
     @router.get("/v1/jobs/{job_id}", response_model=JobStatusResponse)
     def get_job(
         job_id: str,
         user_id: str = Depends(_resolve_user_id),
     ) -> JobStatusResponse:
-        try:
+        if job_id in jobs:
             job = _get_owned_job(job_id, user_id)
             doc_id = job_docs.get(job_id) or (job.get("payload") or {}).get("document_id") or ""
             return JobStatusResponse(
@@ -704,119 +810,23 @@ def create_document_router(
                 result=job.get("result"),
                 idempotent_replay=False,
             )
-        except Exception:
-            if job_id not in job_docs:
-                raise HTTPException(status_code=404, detail="Job not found")
-            info = _job_to_dict(job_id)
-            return JobStatusResponse(
-                job_id=job_id,
-                document_id=job_docs.get(job_id, ""),
-                status=info.get("status", "completed"),
-                result=info.get("result"),
-                idempotent_replay=False,
-            )
-
-    @router.post("/v1/analyze/by-document", response_model=JobStatusResponse)
-    def analyze_by_document(
-            payload: AnalyzeByDocumentIdRequest,
-            user_id: str = Depends(_resolve_user_id),
-            idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-        ) -> JobStatusResponse:
-            scoped_key = _scoped_idempotency_key(user_id, idempotency_key)
-            if scoped_key and scoped_key in idempotency_records:
-                existing_job_id = idempotency_records[scoped_key]
-                existing_job = _get_owned_job(existing_job_id, user_id)
-                return JobStatusResponse(
-                    job_id=existing_job["job_id"],
-                    document_id=existing_job["document_id"],
-                    status=existing_job["status"],
-                    result=existing_job["result"],
-                    idempotent_replay=True,
-                )
-
-            if not payload.document_id:
-                raise HTTPException(status_code=422, detail="document_id teleb olunur.")
-            doc = _get_owned_document(payload.document_id, user_id)
-            job_id = f"job_{uuid.uuid4().hex[:16]}"
-            job_docs[job_id] = doc["document_id"]
-            job_queue.submit(
-                _make_job_handler(doc["storage_path"]),
-                job_id=job_id,
-                owner_id=user_id,
-                idempotency_key=scoped_key,
-                payload={"document_id": doc["document_id"]},
-            )
-            if scoped_key:
-                idempotency_records[scoped_key] = job_id
-                _persist_state()
-
-            current = _job_to_dict(job_id)
-            return JobStatusResponse(
-                job_id=job_id,
-                document_id=doc["document_id"],
-                status=current["status"],
-                result=current["result"],
-                idempotent_replay=False,
-            )
-
-    @router.post("/v1/jobs/{job_id}/reanalyze", response_model=JobStatusResponse)
-    def reanalyze_job(
-            job_id: str,
-            user_id: str = Depends(_resolve_user_id),
-            idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-        ) -> JobStatusResponse:
-            scoped_key = _scoped_idempotency_key(user_id, idempotency_key)
-            if scoped_key and scoped_key in idempotency_records:
-                existing_job_id = idempotency_records[scoped_key]
-                existing_job = _get_owned_job(existing_job_id, user_id)
-                return JobStatusResponse(
-                    job_id=existing_job["job_id"],
-                    document_id=existing_job["document_id"],
-                    status=existing_job["status"],
-                    result=existing_job["result"],
-                    idempotent_replay=True,
-                )
-
-            source_job = _get_owned_job(job_id, user_id)
-            doc = _get_owned_document(source_job["document_id"], user_id)
-            new_job_id = f"job_{uuid.uuid4().hex[:16]}"
-            job_docs[new_job_id] = doc["document_id"]
-            job_queue.submit(
-                _make_job_handler(doc["storage_path"]),
-                job_id=new_job_id,
-                owner_id=user_id,
-                idempotency_key=scoped_key,
-                payload={"document_id": doc["document_id"]},
-            )
-            if scoped_key:
-                idempotency_records[scoped_key] = new_job_id
-                _persist_state()
-
-            current = _job_to_dict(new_job_id)
-            return JobStatusResponse(
-                job_id=new_job_id,
-                document_id=doc["document_id"],
-                status=current["status"],
-                result=current["result"],
-                idempotent_replay=False,
-            )
-
-
-    @router.get("/v1/jobs/{job_id}", response_model=JobStatusResponse)
-    def get_job(
-            job_id: str,
-            user_id: str = Depends(_resolve_user_id),
-        ) -> JobStatusResponse:
-            job = _get_owned_job(job_id, user_id)
-            doc_id = job_docs.get(job_id) or (job.get("payload") or {}).get("document_id") or ""
-            return JobStatusResponse(
-                job_id=job["job_id"],
-                document_id=doc_id,
-                status=job["status"],
-                result=job.get("result"),
-                idempotent_replay=False,
-            )
-
+        info = _job_to_dict(job_id)
+        if not info and job_id not in job_docs and job_id not in job_owners:
+            raise HTTPException(status_code=404, detail="Job not found")
+        info_dict = info if isinstance(info, dict) else {}
+        owner = _extract_job_owner(info_dict, job_id)
+        if owner is None and (job_id in job_docs or job_id in job_owners):
+            raise HTTPException(status_code=403, detail="Bu tap??r??a giri? icaz?niz yoxdur.")
+        if owner is not None and owner != user_id:
+            raise HTTPException(status_code=403, detail="Bu tap??r??a giri? icaz?niz yoxdur.")
+        doc_id = job_docs.get(job_id) or ((info_dict.get("payload") or {}).get("document_id") if isinstance(info_dict.get("payload"), dict) else "") or ""
+        return JobStatusResponse(
+            job_id=info_dict.get("job_id") or job_id,
+            document_id=doc_id,
+            status=info_dict.get("status", "completed"),
+            result=info_dict.get("result"),
+            idempotent_replay=False,
+        )
     return router
 
 

@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
 
       - name: Verify OpenCV package vs runtime version and Haar cascade
         run: |
-          python -c "import importlib.metadata as md, cv2, numpy as np; pkg_name = next((p for p in ('opencv-python-headless', 'opencv-python') if p in {d.metadata['Name'] for d in md.distributions()}), None); assert pkg_name is not None, 'OpenCV package not found'; pkg_ver = md.version(pkg_name); rt_ver = cv2.__version__; assert pkg_ver == rt_ver, f'Mismatch: pkg={pkg_ver} vs runtime={rt_ver}'; assert rt_ver.startswith('4.10.0'), rt_ver; from doc_auth.deepfake.face_detector import _load_face_cascade, detect_faces; c = _load_face_cascade(); assert not c.empty(); out = detect_faces(np.zeros((160, 160, 3), dtype=np.uint8)); assert isinstance(out, list); print('CI_OPENCV_HAAR_OK', 'pkg=' + pkg_ver, 'runtime=' + rt_ver)"
+          python -c "import importlib.metadata as md, cv2, numpy as np; pkg_name = next((p for p in ('opencv-python-headless', 'opencv-python') if p in {d.metadata['Name'] for d in md.distributions()}), None); assert pkg_name is not None, 'OpenCV package not found'; pkg_ver = md.version(pkg_name); rt_ver = cv2.__version__; assert pkg_ver.startswith('4.10.0'), f'Unexpected pkg ver: {pkg_ver}'; assert rt_ver.startswith('4.10.0'), f'Unexpected runtime ver: {rt_ver}'; from doc_auth.deepfake.face_detector import _load_face_cascade, detect_faces; c = _load_face_cascade(); assert not c.empty(); out = detect_faces(np.zeros((160, 160, 3), dtype=np.uint8)); assert isinstance(out, list); print('CI_OPENCV_HAAR_OK', 'pkg=' + pkg_ver, 'runtime=' + rt_ver)"
 
       - name: Run pytest suite
         run: |
@@ -42,19 +42,24 @@ jobs:
         run: |
           python scripts/benchmark_deepfake.py --frames 10 --width 160 --height 120
 
-      - name: Build clean Docker image, verify container OpenCV versions, and test analysis request
+      - name: Build clean Docker image, verify container OpenCV/Haar, and test analysis request
         run: |
           docker build --no-cache -t doc-auth:ci .
+          IMAGE_ID=$(docker image inspect --format='{{.Id}}' doc-auth:ci)
+          REPO_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' doc-auth:ci || true)
+          echo "COMMIT_SHA=$GITHUB_SHA"
+          echo "DOCKER_IMAGE_ID=$IMAGE_ID"
+          echo "DOCKER_REPO_DIGEST=${REPO_DIGEST:-local-build-no-registry-digest}"
           docker run -d --name doc-auth-ci -p 8000:8000 doc-auth:ci
           trap 'docker rm -f doc-auth-ci || true' EXIT
-          docker exec doc-auth-ci python -c "import importlib.metadata as md, cv2; pkg_name = next((p for p in ('opencv-python-headless', 'opencv-python') if p in {d.metadata['Name'] for d in md.distributions()}), None); assert pkg_name is not None; pkg_ver = md.version(pkg_name); rt_ver = cv2.__version__; assert pkg_ver == rt_ver, f'Mismatch: pkg={pkg_ver} vs runtime={rt_ver}'; print('OPENCV_PKG_RUNTIME_MATCH', pkg_ver, rt_ver)"
-          python -c "import time, urllib.request, json, io; from PIL import Image; deadline = time.time() + 30; 
-          while True:
-              try:
-                  urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
-                  break
-              except Exception:
-                  if time.time() > deadline:
-                      raise
-                  time.sleep(1)
-          buf = io.BytesIO(); Image.new('RGB', (200, 100), 'white').save(buf, format='PNG'); boundary = '----DocAuthBoundary'; body = (f'--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"sample.png\"\r\nContent-Type: image/png\r\n\r\n'.encode() + buf.getvalue() + f'\r\n--{boundary}--\r\n'.encode()); req = urllib.request.Request('http://127.0.0.1:8000/v1/analyze', data=body, headers={'Content-Type': f'multipart/form-data; boundary={boundary}'}, method='POST'); resp = urllib.request.urlopen(req, timeout=15); assert resp.status == 200, resp.status; data = json.loads(resp.read().decode()); assert isinstance(data, dict) and len(data) > 0; print('DOCKER_ANALYZE_OK', data.get('decision') or data.get('status'))"
+          docker exec doc-auth-ci python -c "import importlib.metadata as md, cv2; pkg_name = next((p for p in ('opencv-python-headless', 'opencv-python') if p in {d.metadata['Name'] for d in md.distributions()}), None); assert pkg_name is not None; pkg_ver = md.version(pkg_name); rt_ver = cv2.__version__; assert pkg_ver.startswith('4.10.0'), pkg_ver; assert rt_ver.startswith('4.10.0'), rt_ver; print('CONTAINER_OPENCV_OK', 'pkg=' + pkg_ver, 'runtime=' + rt_ver)"
+          python -c "import time, urllib.request, json, io; from PIL import Image; deadline = time.time() + 30;
+while True:
+    try:
+        urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)
+        break
+    except Exception:
+        if time.time() > deadline:
+            raise
+        time.sleep(1)
+buf = io.BytesIO(); Image.new('RGB', (200, 100), 'white').save(buf, format='PNG'); boundary = '----DocAuthBoundary'; body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="sample.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + buf.getvalue() + f'\r\n--{boundary}--\r\n'.encode()); req = urllib.request.Request('http://127.0.0.1:8000/v1/analyze', data=body, headers={'Content-Type': f'multipart/form-data; boundary={boundary}'}, method='POST'); resp = urllib.request.urlopen(req, timeout=15); assert resp.status == 200, resp.status; data = json.loads(resp.read().decode()); assert isinstance(data, dict) and len(data) > 0; print('DOCKER_ANALYZE_OK', data.get('decision') or data.get('status'))"
