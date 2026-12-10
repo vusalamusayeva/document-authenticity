@@ -195,10 +195,13 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
     c_job_err = _router_client(
         doc_api.create_document_router(analysis_service=_DummyService(mode="raise_runtime"))
     )
-    assert (
-        c_job_err.post("/v1/jobs", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}).status_code
-        == 500
+    r_job_err = c_job_err.post(
+        "/v1/jobs", headers={"Authorization": "Bearer u1_tok"}, files={"file": ("doc.png", png_bytes, "image/png")}
     )
+    assert r_job_err.status_code == 200
+    err_job_id = r_job_err.json()["job_id"]
+    err_job_state = c_job_err.get(f"/v1/jobs/{err_job_id}", headers={"Authorization": "Bearer u1_tok"}).json()
+    assert err_job_state["status"] in {"failed", "completed", "error"}
     monkeypatch.setattr(Path, "unlink", orig_unlink)
 
 

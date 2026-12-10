@@ -1,0 +1,30 @@
+﻿alerts:
+  - name: readiness_check_failed
+    severity: critical
+    condition: http_status == 503 on /ready or /deepfake/readiness
+    action: trigger_rollback_and_inspect_model_artifact
+
+  - name: high_5xx_error_rate
+    severity: critical
+    condition: 5xx_rate > 0.02 over 5m window
+    action: rollback_to_last_verified_release
+
+  - name: elevated_4xx_error_rate
+    severity: warning
+    condition: 4xx_rate > 0.15 over 5m window
+    action: inspect_validation_and_auth_logs
+
+  - name: high_request_latency
+    severity: warning
+    condition: p95_latency_ms > 1500 or p99_latency_ms > 2500 over 5m window
+    action: check_worker_concurrency_and_cpu_memory
+
+  - name: model_sha256_mismatch
+    severity: critical
+    condition: artifact_sha256 != expected_manifest_sha256
+    action: block_traffic_and_restore_verified_snapshot
+
+  - name: job_queue_backlog
+    severity: warning
+    condition: pending_jobs_count > 100
+    action: scale_workers_or_inspect_stuck_jobs

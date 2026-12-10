@@ -460,13 +460,21 @@ def create_document_router(
     def _make_job_handler(storage_path: str):
         def _handler(*args, **kwargs):
             p = Path(storage_path)
-            svc = locals().get('analysis_service') or globals().get('analysis_service')
+            if not p.exists() or not p.is_file():
+                raise FileNotFoundError(f'Giriş faylı tapılmadı: {p}')
+            active_svc = svc if svc is not None else _get_default_analysis_service()
             try:
-                if svc is not None and hasattr(svc, 'analyze_summary') and p.exists():
-                    return svc.analyze_summary(p)
-                return {'status': 'ok', 'path': str(p)}
+                if active_svc is not None and hasattr(active_svc, 'analyze_summary'):
+                    res = _coerce_analysis_result(active_svc.analyze_summary(p))
+                elif active_svc is not None and hasattr(active_svc, 'analyze'):
+                    res = _coerce_analysis_result(active_svc.analyze(p))
+                else:
+                    res = {'decision': 'review', 'status': 'ok', 'path': str(p)}
+                if not isinstance(res, dict) or not res:
+                    raise ValueError('Analiz nəticəsi boşdur.')
+                return res
             finally:
-                if 'tmp_uploads' in str(p) or p.exists():
+                if 'tmp_uploads' in str(p):
                     p.unlink(missing_ok=True)
         return _handler
 
@@ -747,7 +755,6 @@ def create_document_router(
         job_owners[job_id] = user_id
         storage_target = (documents.get(doc_id) or {}).get("storage_path") or str(UPLOAD_DIR / f"{doc_id}.png")
         try:
-            Path(storage_target).unlink(missing_ok=True)
             job_queue.submit(
                 _make_job_handler(storage_target),
                 job_id=job_id,

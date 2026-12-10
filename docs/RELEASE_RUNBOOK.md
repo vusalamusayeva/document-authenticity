@@ -1,4 +1,4 @@
-# Release & Operations Runbook
+﻿# Release & Operations Runbook
 
 ## 1. Runtime & Endpoints
 - `GET /health`: Service liveness probe (`200 OK`).
@@ -6,9 +6,10 @@
 - `POST /v1/analyze`: Synchronous document authentication (`DocumentAuthSummary`).
 - `POST /v1/jobs` & `GET /v1/jobs/{job_id}`: Job submission (with `idempotency_key`) and status/result lookup.
 
-## 2. Monitoring & Privacy Rules
-- Track request latency, HTTP error counts (`4xx`/`5xx`), job queue size, active model version/SHA-256, and CPU/memory usage.
-- **Privacy**: Do not log raw document bytes, full extracted document text, or personal identifiers; log only `request_id`, status codes, and timings.
+## 2. Backup, Restore, Monitoring & Privacy Rules
+- Backup & Restore: Use `python scripts/backup_restore.py backup` to create SHA-256 snapshotted backups (`configs/`, `models/`, `model_registry/`) and `python scripts/backup_restore.py restore --snapshot <dir>` to verify hashes and restore files.
+- Alerting: Threshold and escalation rules are defined in `configs/alerts.yaml` (covering `503` readiness, `5xx`/`4xx` rates, `p95`/`p99` latency, `SHA-256` mismatch, and job queue backlog).
+- Privacy: Do not log raw document bytes, full extracted document text, or personal identifiers; log only `request_id`, status codes, and timings.
 
 ## 3. Rollback & Incident Response
 - Roll back to the previous verified image tag and model artifact if readiness fails (`503`) or error rate spikes.

@@ -32,3 +32,5 @@ model_registry/
 
 venv/
 *.log
+backups/
+tmp_uploads/
