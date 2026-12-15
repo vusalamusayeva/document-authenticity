@@ -10,3 +10,15 @@
 - **Tamamlanm?? / s?naqdan ke?mi? hiss?l?r:** #14 (API x?ta idar??iliyi, `job` v? `idempotency` ssenaril?ri ?zr? test d?sti) v? #15 ?zr? lokal API y?k testi (`80/80` u?urlu); h?m?inin #1, #4, #6?#13 ?zr? ilkin kod/skript/test bazas? haz?rd?r.
 - **Sintetik / lokal m?hit s?viyy?sind? yoxlanm?? hiss?l?r:** `reports/evaluation_report.md` ?zr? t?snifat, deepfake (`inconclusive` daxil), imza/m?h?r/d?yi?iklik sah?l?ri, AZ/EN OCR (`CER=0.0`), s?zmas?z b?lg? (`train=5`, `val=1`, `test=1`) v? 24 sor?uluq paralel s?naq haz?rda sintetik/s?naq n?mun?l?ri ?z?rind? ?l??l?b.
 - **Tam ba?lanmaq ???n qalan m?qamlar:** Real lisenziyal? datasetl?rin (`data/raw`) ?lav? edilm?si v? real data il? yenid?n ?l??lm?si, canl? staging m?hitind? birg? s?n?d+video y?k/yadda?/rollback s?na?? v? #16 ?zr? yekun commit/image digest/model SHA-256 uy?unlu?unun t?sdiql?nm?si.
+
+## Release & Acceptance Checklist Index (#13-#40)
+- `docs/RELEASE_RUNBOOK.md` ? Input limits, API contracts, startup/runtime operational procedures (#13-#14)
+- `docs/SUPPORT_MATRIX.md` ? Supported document types, languages, countries, media formats, and acceptance owners (#15)
+- `docs/LABELING_POLICY.md` ? Labeling rules, second-review escalation, and unproven-origin handling (#17)
+- `docs/ACCEPTANCE_THRESHOLDS.md` ? Pre-evaluation FAR/FRR/manual-review thresholds and sign-off governance (#18)
+- `docs/DATA_SPLIT_POLICY.md` ? Leakage-free group-based train/test split and versioned evaluation sets (#19)
+- `docs/MODEL_INVENTORY.md` ? Stage-by-stage models, rule-based components, versions, artifacts, licenses, and owners (#20)
+- `docs/MODULE_EVALUATION_CRITERIA.md` ? Classification, OCR field accuracy, tampering localization, signature/stamp conditions, and deepfake media slice evaluation (#21-#25)
+- `docs/FINAL_DECISION_AND_OPERATIONS.md` ? End-to-end fusion evaluation, `request_id` audit trail, retention/deletion, 6 alerts wiring, and load profile criteria (#26-#30)
+- `docs/ENDURANCE_BACKUP_PROD_REPORT.md` ? Endurance testing, backup scope/RPO/RTO, atomic pre-restore checksum verification, production config guardrails, and customer report clarity (#31-#35)
+- `docs/RELEASE_HANDOVER_PACKAGE.md` ? Manual review workflow, versioned release candidate (RC), staging rollback drill, UAT protocol, and full handover package (#36-#40)

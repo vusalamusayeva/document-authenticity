@@ -44,28 +44,41 @@ def test_reject_corrupted_or_oversized_upload():
 
 
 def test_job_endpoint_and_idempotency():
+    import time
+
     app = create_app()
-    client = TestClient(app)
     payload = _make_png_bytes()
-    r1 = client.post(
-        "/v1/jobs?idempotency_key=idem-123",
-        headers={"Authorization": "Bearer e2e_tok"}, files={"file": ("doc.png", payload, "image/png")},
-    )
-    assert r1.status_code == 200
-    job_id = r1.json()["job_id"]
+    headers = {"Authorization": "Bearer e2e_tok"}
 
-    r2 = client.post(
-        "/v1/jobs?idempotency_key=idem-123",
-        headers={"Authorization": "Bearer e2e_tok"},
-        files={"file": ("doc.png", payload, "image/png")},
-    )
-    assert r2.status_code == 200
-    assert r2.json()["job_id"] == job_id
-    assert r2.json().get("idempotent_replay") is True
+    with TestClient(app) as client:
+        r1 = client.post(
+            "/v1/jobs?idempotency_key=idem-123",
+            headers=headers,
+            files={"file": ("doc.png", payload, "image/png")},
+        )
+        assert r1.status_code == 200
+        job_id = r1.json()["job_id"]
 
-    status_resp = client.get(f"/v1/jobs/{job_id}", headers={"Authorization": "Bearer e2e_tok"})
-    assert status_resp.status_code == 200
-    assert status_resp.json()["status"] == "completed"
+        r2 = client.post(
+            "/v1/jobs?idempotency_key=idem-123",
+            headers=headers,
+            files={"file": ("doc.png", payload, "image/png")},
+        )
+        assert r2.status_code == 200
+        assert r2.json()["job_id"] == job_id
+        assert r2.json().get("idempotent_replay") is True
+
+        deadline = time.monotonic() + 10.0
+        body = {}
+        while time.monotonic() < deadline:
+            status_resp = client.get(f"/v1/jobs/{job_id}", headers=headers)
+            assert status_resp.status_code == 200
+            body = status_resp.json()
+            if body.get("status") in {"completed", "failed"}:
+                break
+            time.sleep(0.1)
+
+        assert body.get("status") == "completed", body
 
 
 def test_tampered_sample_analyze_endpoint() -> None:

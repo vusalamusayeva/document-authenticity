@@ -18,3 +18,16 @@
 ## 4. Known Limitations & Remaining Real-Data Calibration
 - Full production calibration on a large, licensed, group-disjoint real dataset (ROC-AUC, PR-AUC, FP/FN, and fused threshold tuning) and real document training for `DocumentClassifier` should be finalized with labeled production data.
 - System `tesseract` binary / `easyocr` runtime must be installed in the target runtime if live OCR text extraction (`status="success"`) is required instead of `ocr_unavailable`.
+
+## 5. Input & Processing Limits
+- **Allowed File Types:** `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.mp4`, `.mov`, `.avi`, `.mkv`, `.webm` (validated by extension and magic bytes; invalid/empty/mismatched returns `400`).
+- **Max File Size:** `20 MB` (`DOC_AUTH_MAX_UPLOAD_BYTES`, default `20971520` bytes; exceeded limit returns `413`).
+- **Max PDF Pages:** `50` pages (`DOC_AUTH_MAX_PDF_PAGES`, default `50`; exceeded limit returns `400`).
+- **Max Video Duration:** `120.0s` (`DOC_AUTH_MAX_VIDEO_DURATION_SEC`, default `120.0`; exceeded limit returns `400`).
+- **Max Processing Time:** `60.0s` (`DOC_AUTH_MAX_PROCESSING_TIMEOUT_SEC`, default `60.0` / job `timeout_sec` & `probe_timeout_sec=10.0`).
+
+## 6. Stabilized API Response Contracts
+- **Success (`200 OK`):** JSON payload containing `document_id`, `verdict`/`decision`, `confidence`, and `summary` (no internal filesystem paths or `storage_path`).
+- **Manual Review (`200 OK`):** JSON payload with `decision: "review"` / `verdict: "manual_review"`, `reason`, `confidence`, and `summary` for human reviewer escalation.
+- **Unsupported Input (`400 Bad Request` / `413 Payload Too Large`):** JSON error object with descriptive `detail` string (invalid extension, empty file, magic-byte mismatch, exceeded PDF page count/video duration, or exceeded upload byte size).
+- **Technical Error (`503 Service Unavailable` / `500 Internal Server Error`):** JSON error object with `detail` describing service/runtime unavailability without exposing internal paths or stack traces.

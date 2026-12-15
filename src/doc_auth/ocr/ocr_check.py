@@ -148,6 +148,31 @@ class OCRChecker:
             "fields": fields,
         }
 
+    def _installed_tesseract_langs(self) -> set[str] | None:
+        exe = shutil.which("tesseract")
+        if not exe:
+            return None
+        try:
+            import subprocess
+
+            res = subprocess.run(
+                [exe, "--list-langs"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            if res.returncode != 0:
+                return None
+            langs = {
+                line.strip()
+                for line in res.stdout.splitlines()
+                if line.strip() and not line.strip().lower().startswith("list of available languages")
+            }
+            return langs
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+
     def check(self, payload: Any) -> dict[str, Any]:
         image = self._resolve_image(payload)
         if image is None:
@@ -198,9 +223,48 @@ class OCRChecker:
                 "reason": "Real OCR m?h?rriki i?l?dil? bilm?di; n?tic? etibarl? m?tn ??xar??? kimi t?qdim olunmur.",
             }
 
-        extracted_text = str(ocr_out.get("text") or "")
+        extracted_text = str(ocr_out.get("text") or "").strip()
         confidence = float(ocr_out.get("confidence") or 0.0)
-        has_text = bool(len(extracted_text.strip()) > 0 and text_density >= self.min_text_density)
+        installed_langs = self._installed_tesseract_langs() if ocr_out.get("engine") == "tesseract" else None
+        requested_langs = [part.strip() for part in str(self.lang).split("+") if part.strip()]
+        missing_langs = (
+            [lang for lang in requested_langs if lang not in installed_langs]
+            if installed_langs is not None
+            else []
+        )
+
+        if missing_langs:
+            return {
+                "status": "ocr_failed",
+                "engine": ocr_out.get("engine"),
+                "has_text": False,
+                "suspicious": None,
+                "confidence": 0.0,
+                "text": "",
+                "fields": [],
+                "text_density": text_density,
+                "min_text_density": self.min_text_density,
+                "min_confidence": self.min_confidence,
+                "missing_languages": missing_langs,
+                "error": f"M?cburi OCR dil paketi tap?lmad?: {', '.join(missing_langs)}",
+            }
+
+        if not extracted_text:
+            return {
+                "status": "no_text_extracted",
+                "engine": ocr_out.get("engine"),
+                "has_text": False,
+                "suspicious": None,
+                "confidence": 0.0,
+                "text": "",
+                "fields": [],
+                "text_density": text_density,
+                "min_text_density": self.min_text_density,
+                "min_confidence": self.min_confidence,
+                "error": "OCR m?h?rriki m?tn ??xarmad? (bo? m?tn u?ur say?lm?r).",
+            }
+
+        has_text = bool(len(extracted_text) > 0 and text_density >= self.min_text_density)
         low_conf_text = bool(has_text and confidence < self.min_confidence)
 
         return {
