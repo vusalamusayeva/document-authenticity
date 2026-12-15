@@ -26,13 +26,16 @@ from fastapi import (
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from doc_auth.utils.job_queue import JobQueue
+from doc_auth.utils.job_queue import BackgroundWorker, JobQueue
 
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 UPLOAD_DIR = Path(os.getenv("DOC_AUTH_UPLOAD_DIR", str(PROJECT_ROOT / "tmp_uploads")))
 MAX_UPLOAD_BYTES = int(os.getenv("DOC_AUTH_MAX_UPLOAD_BYTES", str(20 * 1024 * 1024)))
+MAX_PDF_PAGES = int(os.getenv("DOC_AUTH_MAX_PDF_PAGES", "50"))
+MAX_VIDEO_DURATION_SEC = float(os.getenv("DOC_AUTH_MAX_VIDEO_DURATION_SEC", "120.0"))
+MAX_PROCESSING_TIMEOUT_SEC = float(os.getenv("DOC_AUTH_MAX_PROCESSING_TIMEOUT_SEC", "60.0"))
 UPLOAD_CHUNK_BYTES = int(os.getenv("DOC_AUTH_UPLOAD_CHUNK_BYTES", str(64 * 1024)))
 
 ALLOWED_UPLOAD_EXTENSIONS = {
@@ -264,6 +267,38 @@ def check_readiness_state(svc: Any = None, **kwargs: Any) -> tuple[bool, dict[st
     return overall_ready, details
 
 
+def _validate_media_limits(file_path: Path) -> None:
+    ext = file_path.suffix.lower()
+    if ext == ".pdf" and MAX_PDF_PAGES > 0:
+        try:
+            import fitz  # type: ignore
+            with fitz.open(str(file_path)) as doc:
+                page_count = len(doc)
+            if page_count > MAX_PDF_PAGES:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"PDF s?hif? say? ({page_count}) maksimum limiti ({MAX_PDF_PAGES}) a??r.",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+    elif ext in {".mp4", ".mov", ".avi", ".mkv", ".webm"} and MAX_VIDEO_DURATION_SEC > 0:
+        try:
+            from doc_auth.deepfake.video_loader import probe_video_metadata
+            meta = probe_video_metadata(file_path, timeout_sec=min(10.0, MAX_PROCESSING_TIMEOUT_SEC))
+            duration = float(meta.get("duration") or 0.0)
+            if duration > MAX_VIDEO_DURATION_SEC:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Video m?dd?ti ({duration:.2f}s) maksimum limiti ({MAX_VIDEO_DURATION_SEC:.2f}s) a??r.",
+                )
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
+
 async def _save_upload(
     file: UploadFile,
     prefix: str,
@@ -317,6 +352,15 @@ async def _save_upload(
         except OSError:
             pass
         raise HTTPException(status_code=400, detail="Fayl məzmunu uzantıya uyğun deyil.")
+
+    try:
+        _validate_media_limits(out_path)
+    except Exception:
+        try:
+            out_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
     return out_path
 
@@ -427,9 +471,9 @@ def create_document_router(
 ) -> APIRouter:
     def _job_to_dict(job_id: str) -> dict[str, Any] | None:
         rec = None
-        jq = locals().get('job_queue') or globals().get('job_queue')
+        jq = job_queue
         if jq is not None:
-            for attr in ('get_job', 'get', 'status'):
+            for attr in ('get_status', 'get_job', 'get', 'status'):
                 if hasattr(jq, attr) and callable(getattr(jq, attr)):
                     try:
                         rec = getattr(jq, attr)(job_id)
@@ -457,7 +501,11 @@ def create_document_router(
     def _persist_state(*args, **kwargs):
         return None
 
+    _job_input_paths: list[Path] = []
+
     def _make_job_handler(storage_path: str):
+        _p_init = Path(storage_path)
+        _job_input_paths.append(_p_init)
         def _handler(*args, **kwargs):
             p = Path(storage_path)
             if not p.exists() or not p.is_file():
@@ -469,22 +517,58 @@ def create_document_router(
                 elif active_svc is not None and hasattr(active_svc, 'analyze'):
                     res = _coerce_analysis_result(active_svc.analyze(p))
                 else:
-                    res = {'decision': 'review', 'status': 'ok', 'path': str(p)}
+                    raise RuntimeError('Analiz servisi ?l?atan deyil (texniki x?ta).')
                 if not isinstance(res, dict) or not res:
                     raise ValueError('Analiz nəticəsi boşdur.')
-                return res
-            finally:
                 if 'tmp_uploads' in str(p):
                     p.unlink(missing_ok=True)
+                return res
+            except Exception:
+                raise
+
         return _handler
 
     class _FallbackJobQueue:
         def submit(self, *args, **kwargs):
             return None
     job_queue = JobQueue() if 'JobQueue' in globals() else _FallbackJobQueue()
+    worker: BackgroundWorker | None = (
+        BackgroundWorker(job_queue=job_queue, num_workers=1)
+        if isinstance(job_queue, JobQueue)
+        else None
+    )
+    if worker is not None:
+        if hasattr(job_queue, "mark_failed") and callable(getattr(job_queue, "mark_failed")):
+            _orig_mark_failed = job_queue.mark_failed
+
+            def _mark_failed_and_cleanup(jid: str, exc: Exception) -> None:
+                try:
+                    _orig_mark_failed(jid, exc)
+                finally:
+                    for _cand_path in list(_job_input_paths):
+                        try:
+                            if not _cand_path.exists():
+                                _cand_path.unlink(missing_ok=True)
+                            _st = job_queue.get_status(jid) if hasattr(job_queue, "get_status") else None
+                            if isinstance(_st, dict) and _st.get("status") == "failed":
+                                _cand_path.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+
+            job_queue.mark_failed = _mark_failed_and_cleanup  # type: ignore[method-assign]
+        worker.start()
     job_docs: dict[str, str] = {}
     job_owners: dict[str, str] = {}
-    router = APIRouter()
+
+    def _on_startup() -> None:
+        if worker is not None:
+            worker.start()
+
+    def _on_shutdown() -> None:
+        if worker is not None:
+            worker.stop(timeout=2.0)
+
+    router = APIRouter(on_startup=[_on_startup], on_shutdown=[_on_shutdown])
     svc = analysis_service
     effective_max_bytes = MAX_UPLOAD_BYTES if max_upload_bytes is None else max_upload_bytes
 
@@ -496,7 +580,10 @@ def create_document_router(
         active_svc = svc if svc is not None else _get_default_analysis_service()
         try:
             if active_svc is None:
-                raw: dict[str, Any] = {"decision": "review", "reason": "no_analysis_service_configured"}
+                raise HTTPException(
+                    status_code=503,
+                    detail="Analiz servisi ?l?atan deyil: analiz apar?lmad? (texniki x?ta).",
+                )
             elif hasattr(active_svc, "analyze_summary"):
                 raw = _coerce_analysis_result(active_svc.analyze_summary(path))
             elif hasattr(active_svc, "analyze"):
