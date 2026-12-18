@@ -30,11 +30,38 @@ def build_sample_image(text: str) -> np.ndarray:
     return canvas
 
 
-def verify_languages(languages: list[str], output_dir: Path) -> None:
+import subprocess
+
+def get_installed_tesseract_langs() -> set[str]:
+    proc = subprocess.run(
+        ["tesseract", "--list-langs"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    langs: set[str] = set()
+    for line in (proc.stdout or "").splitlines():
+        item = line.strip()
+        if not item or item.lower().startswith("list of available languages"):
+            continue
+        langs.add(item)
+    return langs
+
+
+def verify_languages(languages: list[str], output_dir: Path, allow_missing_langs: bool = False) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     assert shutil.which("tesseract") is not None, "Tesseract binary is required for live OCR check"
 
+    installed_langs = get_installed_tesseract_langs()
+    print(f"TESSERACT_INSTALLED_LANGS={sorted(installed_langs)}")
+
     for lang in languages:
+        if installed_langs and lang not in installed_langs:
+            msg = f"Tesseract language pack missing for lang={lang!r}; installed={sorted(installed_langs)}"
+            if allow_missing_langs and lang != "eng":
+                print(f"OCR_SKIP_MISSING_LANG {msg}")
+                continue
+            raise AssertionError(msg)
         sample_text, expected_token = LANGUAGE_SAMPLES.get(lang, ("SAMPLE TEXT", "SAMPLE"))
         img = build_sample_image(sample_text)
         sample_path = output_dir / f"sample_{lang}.png"
@@ -60,8 +87,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Verify live OCR per supported language")
     parser.add_argument("--langs", nargs="+", default=["eng", "aze"])
     parser.add_argument("--out-dir", default="/tmp/ocr_samples")
+    parser.add_argument("--allow-missing-langs", action="store_true")
     args = parser.parse_args()
-    verify_languages(args.langs, Path(args.out_dir))
+    verify_languages(args.langs, Path(args.out_dir), allow_missing_langs=args.allow_missing_langs)
 
 
 if __name__ == "__main__":
