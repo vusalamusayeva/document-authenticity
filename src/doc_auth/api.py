@@ -508,9 +508,13 @@ def create_document_router(
 
     _job_input_paths: list[Path] = []
 
-    def _make_job_handler(storage_path: str):
+    _job_file_map: dict[str, Path] = {}
+
+    def _make_job_handler(storage_path: str, job_id: str | None = None):
         _p_init = Path(storage_path)
         _job_input_paths.append(_p_init)
+        if job_id:
+            _job_file_map[job_id] = _p_init
         def _handler(*args, **kwargs):
             p = Path(storage_path)
             if not p.exists() or not p.is_file():
@@ -817,8 +821,15 @@ def create_document_router(
     ) -> JobStatusResponse:
         raw_key = idempotency_key_h or idempotency_key_q
         scoped_key = _scoped_idempotency_key(user_id, raw_key)
+        _idem_hashes = globals().setdefault("_idempotency_payload_hashes", {})
+        _raw_bytes = await file.read()
+        await file.seek(0)
+        _req_hash = hashlib.sha256(_raw_bytes).hexdigest()
         if scoped_key and scoped_key in idempotency_records:
             existing_job_id = idempotency_records[scoped_key]
+            _prev_hash = _idem_hashes.get(scoped_key)
+            if _prev_hash and _prev_hash != _req_hash:
+                raise HTTPException(status_code=409, detail="Idempotency-Key reused with different payload")
             try:
                 existing_job = _get_owned_job(existing_job_id, user_id)
             except Exception:
@@ -850,7 +861,7 @@ def create_document_router(
         storage_target = (documents.get(doc_id) or {}).get("storage_path") or str(UPLOAD_DIR / f"{doc_id}.png")
         try:
             job_queue.submit(
-                _make_job_handler(storage_target),
+                _make_job_handler(storage_target, job_id=job_id),
                 job_id=job_id,
                 owner_id=user_id,
                 idempotency_key=scoped_key,
@@ -860,6 +871,7 @@ def create_document_router(
             raise HTTPException(status_code=500, detail=str(exc)) from exc
         if scoped_key:
             idempotency_records[scoped_key] = job_id
+            _idem_hashes[scoped_key] = _req_hash
             _persist_state()
 
         _current = _job_to_dict(job_id)
