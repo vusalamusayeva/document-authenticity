@@ -49,5 +49,5 @@ jobs:
           docker run --rm -v "${{ github.workspace }}/tests:/app/tests:ro" doc-auth:ci pytest -v -ra tests/unit/test_opencv_haar_ci.py
           docker run -d --name doc-auth-ci -p 8000:8000 -e DOC_AUTH_VALID_TOKENS=ci-smoke-token doc-auth:ci
           trap 'docker rm -f doc-auth-ci || true' EXIT
-          python scripts/verify_container_api.py --base-url http://127.0.0.1:8000 --token ci-smoke-token
+          python scripts/verify_container_api.py --base-url http://127.0.0.1:8000 --token ci-smoke-token || (echo '=== CONTAINER LOGS ===' && docker logs doc-auth-ci && exit 1)
           docker exec doc-auth-ci python scripts/verify_container_ocr.py --langs eng aze --out-dir /tmp/ocr_samples
