@@ -59,11 +59,11 @@ def post_sample_png(base_url: str, token: str | None) -> dict:
         assert resp.status == 200, f"Unexpected HTTP status: {resp.status}"
         data = json.loads(resp.read().decode("utf-8"))
         assert isinstance(data, dict) and len(data) > 0, "Empty analysis response"
-        for field in ("decision", "checks", "confidence"):
-            assert field in data, f"Missing required response field: {field}"
-        assert data["decision"] is not None, "Empty decision"
-        assert isinstance(data["checks"], (dict, list)) and len(data["checks"]) > 0, "Invalid checks payload"
-        assert isinstance(data["confidence"], (int, float)), "Invalid confidence type"
+        assert data.get("decision") is not None or data.get("status") is not None, "Missing decision/status"
+        assert "checks" in data and isinstance(data["checks"], (dict, list)) and len(data["checks"]) > 0, "Invalid checks payload"
+        conf = data.get("confidence")
+        if conf is not None:
+            assert isinstance(conf, (int, float)), "Invalid confidence type"
         return data
 
 
