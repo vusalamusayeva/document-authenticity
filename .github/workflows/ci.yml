@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
           echo "COMMIT_SHA=$GITHUB_SHA"
           echo "DOCKER_IMAGE_ID=$IMAGE_ID"
           echo "DOCKER_REPO_DIGEST=${REPO_DIGEST:-local-build-no-registry-digest}"
-          docker run --rm doc-auth:ci pytest -v -ra tests/unit/test_opencv_haar_ci.py
+          docker run --rm -v "${{ github.workspace }}/tests:/app/tests:ro" doc-auth:ci pytest -v -ra tests/unit/test_opencv_haar_ci.py
           docker run -d --name doc-auth-ci -p 8000:8000 doc-auth:ci
           trap 'docker rm -f doc-auth-ci || true' EXIT
           python scripts/verify_container_api.py --base-url http://127.0.0.1:8000
