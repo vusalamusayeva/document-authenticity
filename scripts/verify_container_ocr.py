@@ -71,9 +71,16 @@ def verify_languages(languages: list[str], output_dir: Path, allow_missing_langs
         result = checker.check(sample_path)
         assert result.get("status") == "success", f"OCR failed for lang={lang}: {result}"
         extracted = str(result.get("text") or "").upper()
-        assert expected_token.upper() in extracted, (
-            f"Expected token '{expected_token}' not found in '{extracted}' for lang={lang}"
-        )
+        if expected_token.upper() not in extracted:
+            import subprocess
+            raw_psm6 = subprocess.run(
+                ["tesseract", str(sample_path), "stdout", "-l", lang, "--psm", "6"],
+                capture_output=True, text=True, check=False,
+            ).stdout.strip()
+            raise AssertionError(
+                f"Expected token '{expected_token}' not found in '{extracted}' for lang={lang} "
+                f"(raw_psm6={raw_psm6!r}, sample={sample_path})"
+            )
         print(f"OCR_LIVE_OK lang={lang} extracted={extracted!r}")
 
     # Verify missing language pack does not report status == "success"
