@@ -34,3 +34,8 @@ venv/
 *.log
 backups/
 tmp_uploads/
+
+# Runtime outputs & test samples
+outputs/e2e_samples/
+outputs/ocr_samples/
+outputs/job_queue_state.json

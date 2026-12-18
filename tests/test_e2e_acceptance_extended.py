@@ -1,4 +1,4 @@
-import io
+﻿import io
 from pathlib import Path
 
 import pytest
@@ -89,7 +89,7 @@ def test_tampered_sample_analyze_endpoint() -> None:
     app = create_app()
     client = TestClient(app)
     with open(sample_path, "rb") as f:
-        resp = client.post("/v1/analyze", files={"file": (sample_path.name, f, "image/png")})
+        resp = client.post("/v1/analyze", headers={"Authorization": "Bearer e2e_tok"}, files={"file": (sample_path.name, f, "image/png")})
 
     assert resp.status_code == 200
     body = resp.json()
@@ -98,3 +98,4 @@ def test_tampered_sample_analyze_endpoint() -> None:
     modules = {c.get("module"): c for c in body.get("checks", [])}
     assert "classification" in modules
     assert "forensics" in modules
+

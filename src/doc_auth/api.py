@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import dataclasses
 import hashlib
@@ -499,6 +499,11 @@ def create_document_router(
         return {'job_id': getattr(rec, 'job_id', job_id), 'status': st, 'result': res}
 
     def _persist_state(*args, **kwargs):
+        if hasattr(job_queue, "_persist_locked") and hasattr(job_queue, "_lock"):
+            with job_queue._lock:
+                job_queue._persist_locked()
+        elif hasattr(job_queue, "persist") and callable(getattr(job_queue, "persist")):
+            job_queue.persist()
         return None
 
     _job_input_paths: list[Path] = []
@@ -531,7 +536,9 @@ def create_document_router(
     class _FallbackJobQueue:
         def submit(self, *args, **kwargs):
             return None
-    job_queue = JobQueue() if 'JobQueue' in globals() else _FallbackJobQueue()
+    _job_store_env = os.environ.get("DOC_AUTH_JOB_STORE_PATH", "outputs/job_queue_state.json")
+    _job_store_path = Path(_job_store_env) if _job_store_env.strip() else None
+    job_queue = JobQueue(store_path=_job_store_path) if 'JobQueue' in globals() else _FallbackJobQueue()
     worker: BackgroundWorker | None = (
         BackgroundWorker(job_queue=job_queue, num_workers=1)
         if isinstance(job_queue, JobQueue)
@@ -971,3 +978,4 @@ if __name__ == "__main__":
         port=int(os.getenv("DOC_AUTH_PORT", "8000")),
         reload=False,
     )
+
