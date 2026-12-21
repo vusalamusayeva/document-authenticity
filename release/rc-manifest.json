@@ -11,5 +11,5 @@
                   ],
     "docker_image":  "doc-auth:ci",
     "commit_sha":  "3b081678c6760980c8bf94623c58ab68a689076e",
-    "docker_image_id":  "sha256:REAL_HEX"
+    "docker_image_id":  "PENDING_CI_OR_REGISTRY_DIGEST"
 }
