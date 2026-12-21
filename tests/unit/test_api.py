@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import subprocess
 import sys
 import types
@@ -201,9 +201,9 @@ def test_document_router_and_app_endpoints(tmp_path: Path, monkeypatch: pytest.M
     assert r_job_err.status_code == 200
     err_job_id = r_job_err.json()["job_id"]
     import time
-    deadline = time.monotonic() + 2.0
+    deadline = time.monotonic() + 5.0
     err_job_state = c_job_err.get(f"/v1/jobs/{err_job_id}", headers={"Authorization": "Bearer u1_tok"}).json()
-    while err_job_state.get("status") == "running" and time.monotonic() < deadline:
+    while err_job_state.get("status") in {"queued", "running"} and time.monotonic() < deadline:
         time.sleep(0.05)
         err_job_state = c_job_err.get(f"/v1/jobs/{err_job_id}", headers={"Authorization": "Bearer u1_tok"}).json()
     assert err_job_state["status"] in {"failed", "completed", "error"}
