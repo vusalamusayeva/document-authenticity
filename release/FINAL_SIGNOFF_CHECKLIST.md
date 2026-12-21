@@ -43,3 +43,9 @@
 ## Task 30 Sign-Off
 - Reviewer / Mentor (Orxan Mustafayev): Pending
 - Ops / Staging Owner: Pending
+
+## Local Verification Update (2026-12-21)
+- Commit: d664eac (docker_image_id: sha256:01e39b90a497105082e514b10aa6eec4fcbe0db9c92baaefeabe5ed845a6883b)
+- Endpoints: /health, /ready (tesseract: aze, eng, osd), /deepfake/readiness -> 200 OK
+- Load smoke (10-concurrency, 25 req): 200 OK (25/25), 29.8 rps, p95=357.4 ms
+- Dataset blocker: data/raw contains only .gitkeep; real dataset metrics and staging endurance/rollback/UAT sign-off remain pending external execution.
