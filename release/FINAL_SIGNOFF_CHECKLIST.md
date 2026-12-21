@@ -9,7 +9,7 @@
 - [x] Task 22 (Baseline load test): Verified (80 req, concurrency=10, ~33.1 rps, 0 5xx; note: script has no CLI profile flags)
 
 ## Remaining External / Environment Items
-- [ ] Task 5: Add immutable Docker image digest (sha256:...) to release/rc-manifest.json
+- [x] Task 5: Recorded in release/rc-manifest.json (sha256:01e39b90a497105082e514b10aa6eec4fcbe0db9c92baaefeabe5ed845a6883b via CI #215 / d664eac)
 - [ ] Tasks 6–11 (Staging): API restart recovery, real worker kill, 10–20 parallel jobs, same idempotency key + different doc conflict
 - [ ] Tasks 12–19 (Real Data): Licensed dataset, split/leakage check, AZ OCR (Ə, Ğ, İ, Ö, Ş, Ü, Ç) CER/WER, tampering IoU/F1, signature/stamp, deepfake ROC-AUC/confusion matrix, fusion calibration
 - [ ] Task 21: Real staging deploy, deployment ID, /health, /ready, /deepfake/readiness
@@ -49,3 +49,4 @@
 - Endpoints: /health, /ready (tesseract: aze, eng, osd), /deepfake/readiness -> 200 OK
 - Load smoke (10-concurrency, 25 req): 200 OK (25/25), 29.8 rps, p95=357.4 ms
 - Dataset blocker: data/raw contains only .gitkeep; real dataset metrics and staging endurance/rollback/UAT sign-off remain pending external execution.
+
