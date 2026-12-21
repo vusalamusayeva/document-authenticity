@@ -1,12 +1,14 @@
 ﻿{
-    "generated_at":  "2026-12-21T10:21:01Z",
+    "generated_at":  "2026-12-21T10:27:16Z",
     "branch":  "main",
     "ci_workflow":  ".github/workflows/ci.yml",
-    "release_candidate":  "rc-2026.12.21-1",
-    "artifacts":  {
-                      "path":  "src\\doc_auth\\signature_stamp\\example_output.json",
-                      "sha256":  "7fa148cd3a7031c6a1af8fdb4094d3559cf54037f0fcb3a27363828f3c3220d0"
-                  },
+    "release_candidate":  "rc-2026.12.21-2",
+    "artifacts":  [
+                      {
+                          "path":  "src\\doc_auth\\signature_stamp\\example_output.json",
+                          "sha256":  "7fa148cd3a7031c6a1af8fdb4094d3559cf54037f0fcb3a27363828f3c3220d0"
+                      }
+                  ],
     "docker_image":  "doc-auth:ci",
-    "commit_sha":  "a010c5c2f7f0cf7de7dae669915e736b25751e7c"
+    "commit_sha":  "3b081678c6760980c8bf94623c58ab68a689076e"
 }
