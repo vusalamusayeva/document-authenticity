@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import argparse
 import shutil
@@ -11,7 +11,7 @@ from doc_auth.ocr.ocr_check import OCRChecker
 
 LANGUAGE_SAMPLES: dict[str, tuple[str, str]] = {
     "eng": ("DOC AUTH 2026", "AUTH"),
-    "aze": ("AZERBAIJAN DOC", "AZERBAIJAN"),
+    "aze": ("BAKI 2026", "BAKI"),
 }
 
 
