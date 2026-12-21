@@ -16,3 +16,9 @@
 2. Staging deployment, 25/50 load & 6-12h endurance, live alerts, retention/log PII check, manual review audit, rollback drill <= 15m (Tasks 6-11, 21-28).
 3. Licensed real-data evaluation metrics (data/raw currently has 0 real files; AZ OCR CER/WER, tampering IoU/F1, signature/stamp, PyTorch/GPU deepfake metrics, fusion calibration) (Tasks 12-19).
 4. Executed UAT-01..UAT-15 table and formal sign-off from Orxan Mustafayev & Ops (Tasks 29-30).
+
+## Update (2026-12-21, Local Closeout)
+- **Task 5 (Closed):** Immutable Docker image digest recorded in elease/rc-manifest.json (sha256:01e39b90a497105082e514b10aa6eec4fcbe0db9c92baaefeabe5ed845a6883b, CI #215 / d664eac).
+- **Local API Smoke:** /health, /ready (	esseract: ze, eng, osd), /deepfake/readiness -> 200 OK.
+- **Parallel Load Smoke:** 25 req, concurrency=10 -> 25/25 200 OK, 29.8 rps, p95=357.4 ms.
+- **Remaining External Blockers:** Licensed real dataset in data/raw, staging endurance/restart/RPO-RTO/rollback tests, full UAT-01..UAT-15 execution, and formal sign-off (Orxan Mustafayev & Ops).

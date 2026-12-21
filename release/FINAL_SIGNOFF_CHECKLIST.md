@@ -30,10 +30,10 @@
 | UAT-04 | Unsupported format | 4xx rejection | | | | PENDING | |
 | UAT-05 | Analysis service down | 503 / graceful handling | | | | PENDING | |
 | UAT-06 | Multi-page PDF | All pages processed | | | | PENDING | |
-| UAT-07 | Azerbaijani OCR | Accurate AZ text | | | | PENDING | |
+| UAT-07 | Azerbaijani OCR | Accurate AZ text | /ready | tesseract: aze, eng, osd installed | missing_langs=[] | PARTIAL (Local) | Real AZ doc eval pending data/raw |
 | UAT-08 | Signature & stamp | Validated / insufficient-data guard | | | | PENDING | |
 | UAT-09 | Real vs manipulated video | Accurate deepfake output | | | | PENDING | |
-| UAT-10 | Parallel user requests | Isolated, no 5xx | | | | PENDING | |
+| UAT-10 | Parallel user requests | Isolated, no 5xx | 10-conc /health+/ready | 25/25 200 OK (29.8 rps, p95=357.4 ms) | 0 5xx | PARTIAL (Local) | Full multi-user isolation pending staging |
 | UAT-11 | Manual review | Auditable override | | | | PENDING | |
 | UAT-12 | Post-restart retrieval | Same job & result | | | | PENDING | |
 | UAT-13 | Cross-user isolation | 403/404 on foreign ID | | | | PENDING | |
@@ -49,4 +49,5 @@
 - Endpoints: /health, /ready (tesseract: aze, eng, osd), /deepfake/readiness -> 200 OK
 - Load smoke (10-concurrency, 25 req): 200 OK (25/25), 29.8 rps, p95=357.4 ms
 - Dataset blocker: data/raw contains only .gitkeep; real dataset metrics and staging endurance/rollback/UAT sign-off remain pending external execution.
+
 
