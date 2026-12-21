@@ -275,10 +275,10 @@
     "concurrency": 4,
     "errors": 0,
     "error_rate_pct": 0.0,
-    "avg_latency_ms": 2.4,
-    "p95_latency_ms": 4.09,
-    "avg_queue_wait_ms": 1.24,
-    "peak_memory_mb": 4.27,
+    "avg_latency_ms": 0.76,
+    "p95_latency_ms": 2.01,
+    "avg_queue_wait_ms": 0.91,
+    "peak_memory_mb": 4.21,
     "rollback_available": true
   }
 }

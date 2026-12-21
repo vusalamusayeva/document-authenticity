@@ -1,7 +1,7 @@
 # Tam Qiymətləndirmə və Sınaq Hesabatı (#6–#9, #4, #12)
 
 - Rejim: **synthetic_evaluation_suite** (`data/raw` real fayl sayı: **0**)
-- Staging paralel sınaq (24 doc+video sorğu, 4 worker): `p95=4.09 ms`, `avg=2.4 ms`, növbə gözləməsi=`1.24 ms`, xəta=`0/24`, pik yaddaş=`4.27 MB`, rollback=`True`
+- Staging paralel sınaq (24 doc+video sorğu, 4 worker): `p95=2.01 ms`, `avg=0.76 ms`, növbə gözləməsi=`0.91 ms`, xəta=`0/24`, pik yaddaş=`4.21 MB`, rollback=`True`
 
 ## #6 — Mənbə Cədvəli və Sızmasız Bölgü
 

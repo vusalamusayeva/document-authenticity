@@ -1,11 +1,11 @@
 {
   "total_requests": 80,
   "concurrency": 10,
-  "duration_sec": 3.063,
-  "throughput_rps": 26.12,
-  "latency_ms_p50": 98.26,
-  "latency_ms_p95": 2181.09,
-  "latency_ms_p99": 2550.73,
+  "duration_sec": 2.416,
+  "throughput_rps": 33.11,
+  "latency_ms_p50": 114.01,
+  "latency_ms_p95": 1491.75,
+  "latency_ms_p99": 1755.87,
   "5xx_errors": 0,
   "status_counts": {
     "200": 80
