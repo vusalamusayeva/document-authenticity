@@ -1,0 +1,30 @@
+﻿{
+    "schema_version":  "1.0",
+    "models":  [
+                   {
+                       "path":  "models/deepfake_detector.npz",
+                       "sha256":  "040323df408ed884a2325f3161b314562a79988b9489d077ecc8472afab86844",
+                       "size_bytes":  1432,
+                       "training_commit_sha":  "b077c0267f731da7047e4a58d127599c544dfb14",
+                       "license":  "internal-restricted",
+                       "owner":  "Vusala Musayeva / Secop Co",
+                       "dataset_version":  "PENDING_REAL_EVAL_MANIFEST",
+                       "status":  "verified_artifact_present"
+                   },
+                   {
+                       "path":  "models/document_classifier.pkl",
+                       "sha256":  "1fbc91157feb9640858dd42573feb99aff42c5618d22d8fe9382ae76d42c8f7f",
+                       "size_bytes":  1950,
+                       "training_commit_sha":  "b077c0267f731da7047e4a58d127599c544dfb14",
+                       "license":  "internal-restricted",
+                       "owner":  "Vusala Musayeva / Secop Co",
+                       "dataset_version":  "PENDING_REAL_EVAL_MANIFEST",
+                       "status":  "verified_artifact_present"
+                   }
+               ],
+    "rc_tags":  [
+                    "rc-2026.12.21-1",
+                    "rc-2026.12.21-2"
+                ],
+    "generated_at":  "2026-12-21T10:30:41Z"
+}
