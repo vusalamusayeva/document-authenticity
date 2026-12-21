@@ -83,3 +83,50 @@ def test_consecutive_requests_do_not_leak_state_across_docs_or_users(tmp_path: P
         assert forbidden_resp.status_code == 403, (
             f"Expected 403 when user_b accesses user_a document, got {forbidden_resp.status_code}"
         )
+
+def test_user_ownership_isolation_independent_of_ocr(monkeypatch, tmp_path: Path) -> None:
+    from doc_auth.ocr import ocr_check as ocr_mod
+
+    def _fake_check(self, image_path):
+        return {
+            "status": "success",
+            "text": f"STUB_OCR:{Path(image_path).name}",
+            "confidence": 0.99,
+        }
+
+    monkeypatch.setattr(ocr_mod.OCRChecker, "check", _fake_check)
+    app = create_app(analysis_service=AnalysisService())
+
+    doc_a = _make_doc_png("ALPHA CONTRACT", "CODE-111", 250)
+    doc_b = _make_doc_png("BETA INVOICE", "CODE-999", 240)
+
+    headers_a = {"Authorization": "Bearer user-alpha-token"}
+    headers_b = {"Authorization": "Bearer user-beta-token"}
+
+    with TestClient(app) as client:
+        up_a = client.post(
+            "/v1/documents",
+            headers=headers_a,
+            files={"file": ("alpha.png", doc_a, "image/png")},
+        )
+        assert up_a.status_code == 200, up_a.text
+        doc_a_id = up_a.json()["document_id"]
+
+        up_b = client.post(
+            "/v1/documents",
+            headers=headers_b,
+            files={"file": ("beta.png", doc_b, "image/png")},
+        )
+        assert up_b.status_code == 200, up_b.text
+        doc_b_id = up_b.json()["document_id"]
+
+        assert doc_a_id != doc_b_id
+
+        res_a = client.post("/v1/analyze/json", headers=headers_a, json={"document_id": doc_a_id})
+        assert res_a.status_code in (200, 202), res_a.text
+
+        forbidden_doc = client.get(f"/v1/documents/{doc_a_id}", headers=headers_b)
+        assert forbidden_doc.status_code in (403, 404), forbidden_doc.text
+
+        forbidden_analyze = client.post("/v1/analyze/json", headers=headers_b, json={"document_id": doc_a_id})
+        assert forbidden_analyze.status_code == 403, forbidden_analyze.text
