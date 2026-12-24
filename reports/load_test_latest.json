@@ -1,0 +1,14 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "concurrency": 10,
+  "total_requests": 30,
+  "elapsed_sec": 3.526,
+  "rps": 8.51,
+  "p50_ms": 483.87,
+  "p95_ms": 2542.54,
+  "p99_ms": 2548.52,
+  "status_counts": {
+    "200": 30
+  },
+  "errors_5xx": 0
+}

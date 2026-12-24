@@ -1,5 +1,5 @@
 {
-  "mode": "synthetic_evaluation_suite",
+  "mode": "synthetic_evaluation_suite_NOT_REAL_EVAL",
   "real_files_found": 0,
   "item_6_dataset_summary": [
     {
@@ -275,10 +275,22 @@
     "concurrency": 4,
     "errors": 0,
     "error_rate_pct": 0.0,
-    "avg_latency_ms": 0.76,
-    "p95_latency_ms": 2.01,
-    "avg_queue_wait_ms": 0.91,
-    "peak_memory_mb": 4.21,
+    "avg_latency_ms": 1.86,
+    "p95_latency_ms": 3.07,
+    "avg_queue_wait_ms": 1.13,
+    "peak_memory_mb": 3.19,
     "rollback_available": true
-  }
+  },
+  "real_data_validated": false,
+  "dataset_validation_summary": {
+    "ready": false,
+    "unique_sha256_count": 0,
+    "duplicate_groups_count": 0,
+    "splits": {
+      "train": 0,
+      "val": 0,
+      "test": 0
+    }
+  },
+  "synthetic_warning": "WARNING: data/raw has no validated real dataset. Metrics below are synthetic and MUST NOT be reported as real-world or production model evaluation."
 }

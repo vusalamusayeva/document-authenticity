@@ -1,0 +1,14 @@
+{
+  "secret_scan_findings": [],
+  "tools": [
+    {
+      "tool": "bandit",
+      "status": "not_installed"
+    },
+    {
+      "tool": "pip-audit",
+      "status": "not_installed"
+    }
+  ],
+  "retention_policy_configured": true
+}

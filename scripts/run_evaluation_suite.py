@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 import json
+import sys
 import statistics
 import time
 import tracemalloc
@@ -150,6 +151,30 @@ def _create_synthetic_samples(base_dir: Path) -> dict[str, Any]:
         "ocr_cases": ocr_cases,
     }
 
+
+
+# --- GUARD_1C_SYNTHETIC_CHECK ---
+def _apply_real_data_guard(report: dict, raw_dir: Path, require_real: bool) -> dict:
+    val_path = Path("data/interim/dataset_validation.json")
+    val_data = json.loads(val_path.read_text(encoding="utf-8")) if val_path.exists() else {}
+    real_files_count = int(report.get("real_files_found", 0) or 0)
+    real_ready = bool(real_files_count > 0 and val_data.get("real_data_ready", False))
+    report["real_data_validated"] = real_ready
+    report["dataset_validation_summary"] = {
+        "ready": real_ready,
+        "unique_sha256_count": val_data.get("unique_sha256_count", 0),
+        "duplicate_groups_count": len(val_data.get("duplicate_groups", {}) or {}),
+        "splits": val_data.get("splits", {}),
+    }
+    if not real_ready:
+        report["mode"] = "synthetic_evaluation_suite_NOT_REAL_EVAL"
+        report["synthetic_warning"] = (
+            "WARNING: data/raw has no validated real dataset. Metrics below are synthetic "
+            "and MUST NOT be reported as real-world or production model evaluation."
+        )
+        if require_real:
+            raise SystemExit("ERROR: --require-real-data set, but data/raw has no validated real dataset.")
+    return report
 
 def main() -> None:
     root = Path(".")
@@ -303,6 +328,7 @@ def main() -> None:
     versions = sorted([d.name for d in registry_dir.iterdir() if d.is_dir()]) if registry_dir.exists() else []
     rollback_ready = len(versions) >= 2 or (root / "models" / "document_classifier.pkl").exists()
 
+    _req_real = "--require-real-data" in sys.argv
     report = {
         "mode": "real_data" if using_real_data else "synthetic_evaluation_suite",
         "real_files_found": len(real_files),
@@ -333,6 +359,7 @@ def main() -> None:
 
     out_dir = root / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
+    report = _apply_real_data_guard(report, raw_dir, _req_real)
     (out_dir / "evaluation_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     lines = [
