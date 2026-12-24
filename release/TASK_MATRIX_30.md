@@ -1,9 +1,22 @@
-﻿# 30-Task Handover Matrix — document-authenticity
+# Document Authenticity — 30-Task Delivery Matrix
 
-- Tasks 1–5 (CI, skip audit, Docker, OCR, RC manifest/tags): Done (CI #215 a010c5c, rc-2026.12.21-1, rc-2026.12.21-2)
-- Tasks 6–11 (Job queue persistence/recovery, upload lifecycle, limits, auth, ownership isolation, API contracts): Done (locally verified)
-- Tasks 12–19 (Evaluation suite report): Generated locally -> reports/evaluation_report.md (real dataset/labels & full metrics still require external real data)
-- Task 20 (Model registry & checksums): Done -> release/model_registry.json (deepfake_detector.npz & document_classifier.pkl SHA-256 recorded)
-- Task 22 (Load test baseline): Done (concurrency=10, 80 req, 32.17 rps, p50=110.47ms, p95=1528.35ms, p99=1878.24ms, 0 5xx)
-- Task 24 (Backup & restore drill): Done locally (snapshot_20261221T103148Z, RESTORED_COUNT=7, elapsed=0.68s)
-- Tasks 21, 23, 25–30 (Staging deployment, 6–12h endurance, live monitoring alerts, retention policy enforcement, manual review UAT, rollback drill, UAT-01..UAT-15, final PyTorch/GPU checkpoint UAT & stakeholder sign-off): Pending external/environment execution
+- **Branch / Commit:** `main` (`795610e`)
+- **Docker Image Digest:** `sha256:01e39b90a497105082e514b10aa6eec4fcbe0db9c92baaefeabe5ed845a6883b`
+- **Last Synced (UTC):** `2026-12-24`
+
+| Task | Scope | Status | Evidence / Remaining Action |
+|---|---|---|---|
+| 1 | Failed CI Test Resolution | Done | CI green; container test failures fixed |
+| 2 | Skipped Tests Resolution | Partial | Core tests run; full Torch/real-data skips depend on runtime/data |
+| 3 | Docker Runtime Verification | Done | OpenCV/Haar/Tesseract verified in image (`sha256:01e39b90...`) |
+| 4 | Container API Smoke Test | Partial | `/health` & `/ready` (`ocr_ready: true`) verified; full real-doc schema check on staging pending |
+| 5 | Release Candidate Consistency | Done | `release/rc-manifest.json` updated (UTF-8 no BOM) |
+| 6–11 | Job Storage, Recovery, Lifecycle, Idempotency, Auth, Errors | Partial | Code, guards & `scripts/security_audit.py` (`findings=0`) ready; live staging kill/restart pending |
+| 12 | Real Dataset Integration | Partial | `scripts/fetch_open_datasets.py` + `reports/open_dataset_manifest.json` (2/2 catalog READMEs); real media files needed in `data/raw` |
+| 13 | Dataset Quality & Leakage Prevention | Done | `scripts/prepare_datasets.py` SHA-256 dedup & group-disjoint split ready |
+| 14–19 | Classifier, AZ/EN OCR, Tampering, Signature/Stamp, Deepfake, Fusion | Open | Blocked on real media dataset in `data/raw`; `run_evaluation_suite.py` enforces synthetic warning |
+| 20 | Model Registry & Reproducibility | Done | `release/model_registry.json` with SHA-256 checksums |
+| 21–24 | Staging Deploy, Load, Endurance, Backup/Atomic Restore | Partial | `docker-compose.staging.yml`, `scripts/load_test_http.py` (30/30, 8.51 rps), `scripts/backup_restore.py` ready; 25/50 load, 6–12h endurance & RPO/RTO on staging pending |
+| 25–28 | Alerts, Privacy/Retention, Manual Review, Rollback Drill | Partial | `scripts/rollback_drill.ps1` & configs ready; live alert delivery, deletion drill & ≤15m rollback on staging pending |
+| 29 | Real UAT Execution (`UAT-01..UAT-15`) | Partial | Automated local subset `tests/uat/test_uat_suite.py` (4/4 PASSED); live staging UAT with owner pending |
+| 30 | Final Production Handover Package | Partial | Repo/CI/docs ready; awaiting real-eval report, staging proofs & sign-off |
