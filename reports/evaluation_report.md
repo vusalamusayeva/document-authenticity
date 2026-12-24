@@ -1,7 +1,7 @@
 # Tam Qiymətləndirmə və Sınaq Hesabatı (#6–#9, #4, #12)
 
-- Rejim: **synthetic_evaluation_suite_NOT_REAL_EVAL** (`data/raw` real fayl sayı: **0**)
-- Staging paralel sınaq (24 doc+video sorğu, 4 worker): `p95=3.07 ms`, `avg=1.86 ms`, növbə gözləməsi=`1.13 ms`, xəta=`0/24`, pik yaddaş=`3.19 MB`, rollback=`True`
+- Rejim: **real_data** (`data/raw` real fayl sayı: **186**)
+- Staging paralel sınaq (24 doc+video sorğu, 4 worker): `p95=2.89 ms`, `avg=1.87 ms`, növbə gözləməsi=`0.97 ms`, xəta=`0/24`, pik yaddaş=`3.27 MB`, rollback=`True`
 
 ## #6 — Mənbə Cədvəli və Sızmasız Bölgü
 
@@ -16,7 +16,7 @@
 | cedar_signatures | check-before-use | True | 0 | 0 | Real fayl yoxdur (sınaq artefaktı istifadə olunur) |
 | production_data | unknown | False | 0 | 0 | Yalnız razılıq alınmış, anonimləşdirilmiş data. Hüquq komandası ilə əlaqə tələb olunur. |
 
-- Sızmasız (`group_id`) bölgü: `train=5`, `val=1`, `test=1` qrup
+- Sızmasız (`group_id`) bölgü: `train=4`, `val=1`, `test=0` qrup
 
 ## #7 — Sənəd Təsnifatçısı və `unknown` Sinfi
 

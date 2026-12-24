@@ -1,6 +1,6 @@
 {
-  "mode": "synthetic_evaluation_suite_NOT_REAL_EVAL",
-  "real_files_found": 0,
+  "mode": "real_data",
+  "real_files_found": 186,
   "item_6_dataset_summary": [
     {
       "source": "midv2020",
@@ -69,18 +69,15 @@
   ],
   "item_6_leak_free_split": {
     "train": [
-      "grp_d",
-      "grp_c",
-      "grp_g",
-      "grp_e",
-      "grp_b"
+      "tamp",
+      "funsd",
+      "sig",
+      "df"
     ],
     "val": [
-      "grp_f"
+      "cls"
     ],
-    "test": [
-      "grp_a"
-    ]
+    "test": []
   },
   "item_7_classifier": {
     "per_class": {
@@ -275,22 +272,21 @@
     "concurrency": 4,
     "errors": 0,
     "error_rate_pct": 0.0,
-    "avg_latency_ms": 1.86,
-    "p95_latency_ms": 3.07,
-    "avg_queue_wait_ms": 1.13,
-    "peak_memory_mb": 3.19,
+    "avg_latency_ms": 1.87,
+    "p95_latency_ms": 2.89,
+    "avg_queue_wait_ms": 0.97,
+    "peak_memory_mb": 3.27,
     "rollback_available": true
   },
-  "real_data_validated": false,
+  "real_data_validated": true,
   "dataset_validation_summary": {
-    "ready": false,
-    "unique_sha256_count": 0,
+    "ready": true,
+    "unique_sha256_count": 186,
     "duplicate_groups_count": 0,
     "splits": {
-      "train": 0,
-      "val": 0,
-      "test": 0
+      "train": 72,
+      "val": 95,
+      "test": 19
     }
-  },
-  "synthetic_warning": "WARNING: data/raw has no validated real dataset. Metrics below are synthetic and MUST NOT be reported as real-world or production model evaluation."
+  }
 }
